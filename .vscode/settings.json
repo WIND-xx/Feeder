@@ -49,6 +49,12 @@
     "limits": "c",
     "tuple": "c",
     "string_view": "c",
-    "i2c.h": "c"
+    "i2c.h": "c",
+    "esp_flash.h": "c",
+    "esp_eth_mac.h": "c",
+    "esp_eth_phy.h": "c",
+    "esp_wifi.h": "c",
+    "nimble_port.h": "c",
+    "ble_hs.h": "c"
   }
 }

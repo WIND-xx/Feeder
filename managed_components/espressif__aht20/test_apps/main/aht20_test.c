@@ -16,22 +16,24 @@ static const char *TAG = "aht20 test";
 
 #define TEST_MEMORY_LEAK_THRESHOLD (-400)
 
-#define I2C_MASTER_SCL_IO CONFIG_I2C_MASTER_SCL /*!< gpio number for I2C master clock */
-#define I2C_MASTER_SDA_IO CONFIG_I2C_MASTER_SDA /*!< gpio number for I2C master data  */
-#define I2C_MASTER_NUM I2C_NUM_0                /*!< I2C port number for master dev */
-#define I2C_MASTER_FREQ_HZ 100000               /*!< I2C master clock frequency */
+#define I2C_MASTER_SCL_IO   CONFIG_I2C_MASTER_SCL   /*!< gpio number for I2C master clock */
+#define I2C_MASTER_SDA_IO   CONFIG_I2C_MASTER_SDA   /*!< gpio number for I2C master data  */
+#define I2C_MASTER_NUM      I2C_NUM_0               /*!< I2C port number for master dev */
+#define I2C_MASTER_FREQ_HZ  100000                  /*!< I2C master clock frequency */
 
 static i2c_bus_handle_t i2c_bus;
 static aht20_dev_handle_t aht20 = NULL;
 
 static void i2c_sensor_ath20_init(void)
 {
-    const i2c_config_t i2c_bus_conf = {.mode = I2C_MODE_MASTER,
-                                       .sda_io_num = I2C_MASTER_SDA_IO,
-                                       .sda_pullup_en = GPIO_PULLUP_ENABLE,
-                                       .scl_io_num = I2C_MASTER_SCL_IO,
-                                       .scl_pullup_en = GPIO_PULLUP_ENABLE,
-                                       .master.clk_speed = I2C_MASTER_FREQ_HZ};
+    const i2c_config_t i2c_bus_conf = {
+        .mode = I2C_MODE_MASTER,
+        .sda_io_num = I2C_MASTER_SDA_IO,
+        .sda_pullup_en = GPIO_PULLUP_ENABLE,
+        .scl_io_num = I2C_MASTER_SCL_IO,
+        .scl_pullup_en = GPIO_PULLUP_ENABLE,
+        .master.clk_speed = I2C_MASTER_FREQ_HZ
+    };
     i2c_bus = i2c_bus_create(I2C_MASTER_NUM, &i2c_bus_conf);
     TEST_ASSERT_NOT_NULL_MESSAGE(i2c_bus, "i2c_bus create returned NULL");
 
@@ -54,8 +56,7 @@ TEST_CASE("sensor aht20 test", "[aht20][iot][sensor]")
 
     i2c_sensor_ath20_init();
 
-    TEST_ASSERT(ESP_OK ==
-                aht20_read_temperature_humidity(aht20, &temperature_raw, &temperature, &humidity_raw, &humidity));
+    TEST_ASSERT(ESP_OK == aht20_read_temperature_humidity(aht20, &temperature_raw, &temperature, &humidity_raw, &humidity));
     ESP_LOGI(TAG, "%-20s: %2.2f %%", "humidity is", humidity);
     ESP_LOGI(TAG, "%-20s: %2.2f degC", "temperature is", temperature);
 
@@ -70,8 +71,7 @@ static size_t before_free_32bit;
 static void check_leak(size_t before_free, size_t after_free, const char *type)
 {
     ssize_t delta = after_free - before_free;
-    printf("MALLOC_CAP_%s: Before %u bytes free, After %u bytes free (delta %d)\n", type, before_free, after_free,
-           delta);
+    printf("MALLOC_CAP_%s: Before %u bytes free, After %u bytes free (delta %d)\n", type, before_free, after_free, delta);
     TEST_ASSERT_MESSAGE(delta >= TEST_MEMORY_LEAK_THRESHOLD, "memory leak");
 }
 
