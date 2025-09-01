@@ -94,7 +94,7 @@ void ina226_monitor_task(void *arg)
                 if (data.current > INA226_MAX_CURRENT)
                 {
                     ESP_LOGW(TAG, "Current over limit! Motor OFF");
-                    // set_moto(0);
+                    set_moto(0);
                 }
                 xQueueSend(ina226_queue, &data, 0);
             }
