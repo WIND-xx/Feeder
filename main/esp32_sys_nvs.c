@@ -221,6 +221,7 @@ void net_to_nvs(void)
     esp_err_t err = nvs_common_open(NVS_NAMESPACE_STORAGE, NVS_READWRITE, &handle);
     if (err != ESP_OK)
     {
+        ESP_LOGE(TAG, "打开NVS失败: %s", esp_err_to_name(err));
         return; // 打开失败，直接返回
     }
 

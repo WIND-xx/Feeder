@@ -16,6 +16,7 @@
     "--query-driver=/home/cc/esp/esp-idf5.5/tools/tools/xtensa-esp-elf/esp-14.2.0_20241119/xtensa-esp-elf/bin/xtensa-esp32-elf-gcc",
     "--compile-commands-dir=${workspaceFolder}/build"
   ],
+  "idf.flashBaudRate": "921600",
   "idf.flashType": "UART",
   "files.associations": {
     "ina226.h": "c",

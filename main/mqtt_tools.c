@@ -133,7 +133,7 @@ static void mqtt_handle_disconnected_state(void)
     // LED闪烁指示未连接状态
     for (uint8_t i = 0; i < MQTT_LED_BLINK_TIMES; i++)
     {
-        ESP_LOGD(TAG, "mqtt_connect_flag = %d", mqtt_connect_flag);
+        ESP_LOGW(TAG, "mqtt_connect_flag = %d", mqtt_connect_flag);
         gpio_set_level(NETING_LED, 0);
         vTaskDelay(MQTT_LED_BLINK_INTERVAL / portTICK_PERIOD_MS);
         gpio_set_level(NETING_LED, 1);
@@ -157,6 +157,7 @@ void mqtt_send_task(void *pvParameters)
 {
     while (true)
     {
+        ESP_LOGW(TAG, "mqtt_connect_flag = %d", mqtt_connect_flag);
         if (mqtt_connect_flag)
         {
             mqtt_handle_connected_state();
@@ -349,6 +350,7 @@ int parse_data(char *data, int data_len)
             {
                 replay_cloud("init", 400, msg_id);
             }
+            ESP_LOGI(TAG, "网络配置写入nvs,准备重启");
             net_to_nvs();
             restart();
         }
