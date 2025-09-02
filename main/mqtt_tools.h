@@ -24,12 +24,14 @@ extern uint8_t mqtt_pub_flag;     // MQTT是否正确设置推送
 extern uint32_t feed_mqtt_id;
 /* Exported macro ------------------------------------------------------------*/
 /* Exported functions --------------------------------------------------------*/
+
 void mqtt_publish(char *send_data);
-void sub_topic(void);
-void pub_topic(void);
+void mqtt_send_task(void *pvParameters);
 void replay_cloud(char *action, uint16_t code, long msg_id);
 void app_feed_timeout(uint16_t code);
 void replay_keyfeed(uint16_t code);
-int  parse_data(char *data, int data_len);
+void sub_topic(void);
+void pub_topic(void);
+int parse_data(char *data, int data_len);
 void mqtt_init(void);
 #endif /* __MQTT_TOOLS_H */

@@ -55,6 +55,9 @@
     "esp_eth_phy.h": "c",
     "esp_wifi.h": "c",
     "nimble_port.h": "c",
-    "ble_hs.h": "c"
+    "ble_hs.h": "c",
+    "ble.h": "c",
+    "ble_att.h": "c",
+    "esp_nimble_hci.h": "c"
   }
 }

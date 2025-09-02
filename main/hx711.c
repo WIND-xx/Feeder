@@ -1,186 +1,303 @@
 /**
  * @file hx711.c
- * @author LiuYang (new0youth@qq.com)
- * @brief
- * @version 1.0
- * @date 2023-06-02
- *
- * @copyright Copyright (c) 2023
- *
+ * @brief HX711 称重传感器驱动程序
+ * @version 2.0
+ * @date 2023-12-01
  */
+
 #include "common.h"
-// static const char *TAG = "HX711_METER";
-hx711_gain gain_data = 0;
-uint32_t hx711_std = 0;
-float calibration_value = 0;
-int32_t diff_value = 0;
-int32_t weight_data = 0; // 单位克
+#include <math.h>
+#include <stdlib.h>
+
+// 日志标签
+static const char *TAG = "HX711";
+
+// 常量定义
+#define CLOCK_DELAY_US 1                  // 时钟延迟（微秒）
+#define FILTER_SAMPLE_SIZE 20             // 滤波采样次数
+#define FILTER_DISCARD_COUNT 2            // 滤波丢弃数据个数（首尾各丢弃2个）
+#define WEIGHT_TASK_DELAY_MS 500          // 重量测量任务周期（毫秒）
+#define WEIGHT_TASK_STACK_SIZE 6144       // 任务栈大小（6KB）
+#define WEIGHT_TASK_PRIORITY 6            // 任务优先级
+#define HX711_READY_TIMEOUT_MS 100        // HX711就绪超时时间（毫秒）
+#define DEFAULT_HX711_STD 8602680         // 默认HX711标准值
+#define DEFAULT_CALIBRATION_VALUE 50680.0 // 默认校准值
+
+// 静态函数声明
+static int compare_uint32(const void *a, const void *b);
+static void hx711_delay_us(uint32_t us);
+
+// 模块变量
+static hx711_gain gain_config = eGAIN_64;
+static uint32_t hx711_std_value = 0;
+static float calibration_factor = 0;
+static int32_t raw_diff_value = 0;
+float weight_data = 0; // 单位：克
+
 /**
- * @brief
- *
- * @return unsigned long
+ * @brief 微秒级延迟函数
+ * @param us 延迟时间（微秒）
  */
-unsigned long hx711_read(void)
+static void hx711_delay_us(uint32_t us)
 {
-    unsigned long value = 0;
-    // wait for the chip to become ready
+    if (us < 1000)
+    {
+        ets_delay_us(us);
+    }
+    else
+    {
+        vTaskDelay(pdMS_TO_TICKS((us + 500) / 1000));
+    }
+}
+
+/**
+ * @brief 比较函数用于qsort排序
+ */
+static int compare_uint32(const void *a, const void *b)
+{
+    uint32_t val_a = *(const uint32_t *)a;
+    uint32_t val_b = *(const uint32_t *)b;
+
+    if (val_a < val_b)
+        return -1;
+    if (val_a > val_b)
+        return 1;
+    return 0;
+}
+
+/**
+ * @brief 读取HX711原始数据
+ * @return 读取到的原始数据值
+ */
+uint32_t hx711_read(void)
+{
+    uint32_t value = 0;
+    uint32_t timeout = 0;
+
+    // 等待芯片就绪
     while (gpio_get_level(DIO_PIN))
     {
-        vTaskDelay(10 / portTICK_PERIOD_MS);
+        vTaskDelay(1);
+        if (timeout++ > HX711_READY_TIMEOUT_MS)
+        {
+            ESP_LOGW(TAG, "HX711 not ready, timeout");
+            return 0;
+        }
     }
+
+    // 启动读取序列
     gpio_set_level(CLK_PIN, LOW);
-    //--- Enter critical section ----
+
+    // 进入临界区（禁用中断）
     portDISABLE_INTERRUPTS();
+
+    // 读取24位数据
     for (int i = 0; i < 24; i++)
     {
         gpio_set_level(CLK_PIN, HIGH);
-        ets_delay_us(CLOCK_DELAY_US);
+        hx711_delay_us(CLOCK_DELAY_US);
+
         value = value << 1;
         gpio_set_level(CLK_PIN, LOW);
-        ets_delay_us(CLOCK_DELAY_US);
-        if (gpio_get_level(DIO_PIN))
-            value++;
-    }
-    // set the channel and the gain factor for the next reading using the clock pin
-    for (unsigned int i = 0; i < gain_data; i++)
-    {
-        gpio_set_level(CLK_PIN, HIGH);
-        ets_delay_us(CLOCK_DELAY_US);
-        gpio_set_level(CLK_PIN, LOW);
-        ets_delay_us(CLOCK_DELAY_US);
-    }
-    portENABLE_INTERRUPTS();
-    //--- Exit critical section ----
-    value = value ^ 0x800000;
-    return (value);
-}
-/**
- * @brief 中值滤波 丢掉前两个和最后两个数据
- *
- * @param times 一共采集次数
- * @return unsigned long
- */
-uint32_t filter_read(int times)
-{
-    uint8_t count, i, j;
-    uint32_t temp = 0, sum = 0;
-    uint32_t value_buf[times];
+        hx711_delay_us(CLOCK_DELAY_US);
 
-    for (count = 0; count < times; count++)
-    {
-        value_buf[count] = hx711_read();
-        vTaskDelay(5 / portTICK_PERIOD_MS);
-    }
-    // 从小到大排序，冒泡法排序
-    for (j = 0; j < times - 1; j++)
-    {
-        for (i = 0; i < times - j - 1; i++)
+        if (gpio_get_level(DIO_PIN))
         {
-            if (value_buf[i] > value_buf[i + 1])
-            {
-                temp = value_buf[i];
-                value_buf[i] = value_buf[i + 1];
-                value_buf[i + 1] = temp;
-            }
+            value++;
         }
     }
-    // printf("原数据列表value_buf:");
-    // for( count = 0; count < times; count++ ) //丢掉第一和最后一位
-    // {
-    //     printf("  %d", value_buf[count]);
-    // }
-    // printf("\n");
-    // printf("去值后列表value_buf:");
-    for (count = 2; count < times - 2; count++) // 丢掉第一和最后一位
+
+    // 设置下一次读取的通道和增益
+    for (unsigned int i = 0; i < gain_config; i++)
     {
-        sum += value_buf[count];
-        // printf("  %d", value_buf[count]);
+        gpio_set_level(CLK_PIN, HIGH);
+        hx711_delay_us(CLOCK_DELAY_US);
+        gpio_set_level(CLK_PIN, LOW);
+        hx711_delay_us(CLOCK_DELAY_US);
     }
-    // printf("\n");
-    // printf("中值滤波后总值 = %d, 平均值(最后重量原数据) = %d\n", sum, sum / ( times - 4 ));
-    return (sum / (times - 4));
+
+    // 退出临界区（启用中断）
+    portENABLE_INTERRUPTS();
+
+    // 转换补码到原码
+    value = value ^ 0x800000;
+
+    return value;
 }
 
 /**
- * @brief 去皮、归零
- *
+ * @brief 中值滤波处理
+ * @param sample_count 采样次数
+ * @return 滤波后的值
+ */
+uint32_t filter_read(int sample_count)
+{
+    if (sample_count <= FILTER_DISCARD_COUNT * 2)
+    {
+        ESP_LOGE(TAG, "Sample count too small for filtering");
+        return hx711_read();
+    }
+
+    uint32_t *samples = malloc(sample_count * sizeof(uint32_t));
+    if (!samples)
+    {
+        ESP_LOGE(TAG, "Memory allocation failed for filtering");
+        return hx711_read();
+    }
+
+    // 采集多个样本
+    for (int i = 0; i < sample_count; i++)
+    {
+        samples[i] = hx711_read();
+        vTaskDelay(5 / portTICK_PERIOD_MS);
+    }
+
+    // 排序样本
+    qsort(samples, sample_count, sizeof(uint32_t), compare_uint32);
+
+    // 计算中间值的和（丢弃首尾各FILTER_DISCARD_COUNT个）
+    uint64_t sum = 0;
+    for (int i = FILTER_DISCARD_COUNT; i < sample_count - FILTER_DISCARD_COUNT; i++)
+    {
+        sum += samples[i];
+    }
+
+    // 释放内存
+    free(samples);
+
+    // 返回平均值
+    return (uint32_t)(sum / (sample_count - 2 * FILTER_DISCARD_COUNT));
+}
+
+/**
+ * @brief 去皮/归零操作
  */
 void change_hx711_std(void)
 {
-    hx711_std = filter_read(20);
-    printf("hx711_std = %ld\n", hx711_std);
-    hx711_to_nvs(1, hx711_std);
-}
-/**
- * @brief 校准HX711，获取校准值
- *
- * @param data 传入的校准值，实际放置的砝码重量单位g
- */
-void calibration_hx711(int data)
-{
-    uint32_t calibration_value_temp = 0;
-    calibration_value = diff_value / (data / 1000.0);
-    calibration_value_temp = calibration_value * 1000; // 扩大1000倍再存入NVS
-    printf("diff_value = %ld, data = %d", diff_value, data);
-    printf("calibration_value = %0.3f， calibration_value_temp = %ld\n", calibration_value, calibration_value_temp);
-    hx711_to_nvs(2, calibration_value_temp);
+    hx711_std_value = filter_read(FILTER_SAMPLE_SIZE);
+    ESP_LOGI(TAG, "New zero value: %lu", hx711_std_value);
+    hx711_to_nvs(1, hx711_std_value);
 }
 
 /**
- * @brief 测量重量线程
- *
- * @param pvParameters
+ * @brief 校准HX711
+ * @param known_weight 已知重量（克）
  */
-void weight_Task(void *pvParameters)
+void calibration_hx711(int known_weight)
 {
-    uint32_t temp = 0;
-    float weight_temp = 0;
-    uint32_t calibration_value_temp = 0;
-    nvs_to_hx711(&hx711_std, &calibration_value_temp);
-    calibration_value = calibration_value_temp / 1000.0;
-    if (hx711_std == 0)
+    if (known_weight <= 0)
     {
-        hx711_std = 8602680; // 实际值还需要根据实际情况编写。（8459016）
+        ESP_LOGE(TAG, "Invalid known weight for calibration: %d", known_weight);
+        return;
     }
-    if (calibration_value_temp == 0)
+
+    uint32_t raw_value = filter_read(FILTER_SAMPLE_SIZE);
+    raw_diff_value = raw_value - hx711_std_value;
+
+    if (raw_diff_value == 0)
     {
-        calibration_value = 50680.0; // 1kg的差值（55000）
+        ESP_LOGE(TAG, "No difference detected for calibration");
+        return;
     }
+
+    calibration_factor = raw_diff_value / (known_weight / 1000.0f);
+    uint32_t calibration_stored = (uint32_t)(calibration_factor * 1000); // 扩大1000倍存入NVS
+
+    ESP_LOGI(TAG, "Calibration: diff=%ld, weight=%dg, factor=%.3f", raw_diff_value, known_weight, calibration_factor);
+
+    hx711_to_nvs(2, calibration_stored);
+}
+
+/**
+ * @brief 重量测量任务
+ * @param pvParameters 任务参数（未使用）
+ */
+void weight_task(void *pvParameters)
+{
+    ESP_LOGI(TAG, "Weight measurement task started");
+
+    // 从NVS加载校准数据
+    uint32_t calibration_stored = 0;
+    nvs_to_hx711(&hx711_std_value, &calibration_stored);
+
+    // 设置默认值（如果NVS中没有有效数据）
+    if (hx711_std_value == 0)
+    {
+        hx711_std_value = DEFAULT_HX711_STD;
+        ESP_LOGW(TAG, "Using default HX711 std value: %lu", hx711_std_value);
+    }
+
+    if (calibration_stored == 0)
+    {
+        calibration_factor = DEFAULT_CALIBRATION_VALUE;
+        ESP_LOGW(TAG, "Using default calibration factor: %.3f", calibration_factor);
+    }
+    else
+    {
+        calibration_factor = calibration_stored / 1000.0f;
+    }
+
     vTaskDelay(1000 / portTICK_PERIOD_MS);
+
     while (1)
     {
-        temp = filter_read(20);
-        // temp2 = filter_read(20);
-        // temp = (temp+temp2)/2;
-        int32_t diff_temp = temp - hx711_std;
-        // diff_value = abs(diff_temp);
-        diff_value = diff_temp;
-        weight_temp = diff_value / calibration_value;
-        weight_data = weight_temp * 1000;
-        printf("形变值 = %ld, 归零值 = %ld, 校准值 = %0.3f, 克值 = %ld\r\n", diff_value, hx711_std, calibration_value,
-               weight_data);
+        // 读取并滤波原始数据
+        uint32_t raw_value = filter_read(FILTER_SAMPLE_SIZE);
 
-        vTaskDelay(500 / portTICK_PERIOD_MS);
+        // 计算与标准值的差异
+        raw_diff_value = raw_value - hx711_std_value;
+
+        // 计算重量（克）
+        if (calibration_factor != 0)
+        {
+            weight_data = (raw_diff_value / calibration_factor) * 1000.0f;
+        }
+        else
+        {
+            weight_data = 0;
+            ESP_LOGW(TAG, "Calibration factor is zero");
+        }
+
+        ESP_LOGD(TAG, "Raw: %lu, Diff: %ld, Cal: %.3f, Weight: %.3fg", raw_value, raw_diff_value, calibration_factor,
+                 weight_data);
+
+        vTaskDelay(pdMS_TO_TICKS(WEIGHT_TASK_DELAY_MS));
     }
 }
 
-void weight_init(void)
+/**
+ * @brief 初始化HX711
+ */
+void hx711_init(void)
 {
-    gpio_config_t io_conf;
-    io_conf.intr_type = GPIO_INTR_DISABLE;
-    io_conf.mode = GPIO_MODE_OUTPUT;
-    io_conf.pin_bit_mask = (1UL << CLK_PIN);
-    io_conf.pull_down_en = 0;
-    io_conf.pull_up_en = 0;
+    ESP_LOGI(TAG, "Initializing HX711");
+
+    // 配置CLK引脚为输出
+    gpio_config_t io_conf = {.pin_bit_mask = (1ULL << CLK_PIN),
+                             .mode = GPIO_MODE_OUTPUT,
+                             .pull_up_en = GPIO_PULLUP_DISABLE,
+                             .pull_down_en = GPIO_PULLDOWN_DISABLE,
+                             .intr_type = GPIO_INTR_DISABLE};
     gpio_config(&io_conf);
 
-    io_conf.intr_type = GPIO_INTR_DISABLE;
-    io_conf.pin_bit_mask = (1UL << DIO_PIN);
+    // 配置DIO引脚为输入
+    io_conf.pin_bit_mask = (1ULL << DIO_PIN);
     io_conf.mode = GPIO_MODE_INPUT;
-    io_conf.pull_up_en = 0;
     gpio_config(&io_conf);
 
-    gain_data = eGAIN_64;
+    // 设置默认增益
+    gain_config = eGAIN_64;
 
-    xTaskCreate(weight_Task, "hx711_Task", 1024 * 6, NULL, 6, NULL);
+    // 创建重量测量任务
+    BaseType_t result =
+        xTaskCreate(weight_task, "hx711_task", WEIGHT_TASK_STACK_SIZE, NULL, WEIGHT_TASK_PRIORITY, NULL);
+
+    if (result != pdPASS)
+    {
+        ESP_LOGE(TAG, "Failed to create weight measurement task");
+    }
+    else
+    {
+        ESP_LOGI(TAG, "HX711 initialization completed");
+    }
 }

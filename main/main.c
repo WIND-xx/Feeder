@@ -57,7 +57,7 @@ void app_main(void)
             mqtt_init();    // 后再开始连接MQTT服务
             ds18b20_init(); // 初始化DS18B20温度传感器
             aht20_init();   // 初始化温湿度传感器
-            weight_init();  // 初始化称重模块
+            hx711_init();   // 初始化称重模块
         }
         else
         {
