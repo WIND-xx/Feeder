@@ -1,0 +1,18 @@
+ # 语言: None, Cpp, Java, JavaScript, ObjC, Proto, TableGen, TextProto
+ Language:  Cpp
+ BasedOnStyle:  Microsoft
+ # 标准: Cpp03, Cpp11, Auto
+ Standard:  Cpp11
+ # tab宽度
+ TabWidth:  4
+ # 使用tab字符: Never, ForIndentation, ForContinuationAndIndentation, Always
+ UseTab:  Never
+ # 连续声明时，对齐所有声明的变量名
+ AlignConsecutiveDeclarations:  Consecutive
+ # 连续宏时，对齐所有宏的名称
+ AlignConsecutiveMacros:  Consecutive
+
+ # case标签缩进
+ IndentCaseLabels:  true
+ # 允许if语句在单行上
+ AllowShortIfStatementsOnASingleLine:  true

@@ -16,15 +16,15 @@
 /* Private typedef -----------------------------------------------------------*/
 /* Private define ------------------------------------------------------------*/
 // MQTT配置参数
-#define MQTT_TASK_STACK_SIZE 4096
-#define MQTT_TASK_PRIORITY 6
-#define MQTT_CLAIM_INTERVAL_MS 5000     // 申领间隔时间(ms)
-#define MQTT_MAX_CLAIM_ATTEMPTS 5       // 最大申领次数
+#define MQTT_TASK_STACK_SIZE     4096
+#define MQTT_TASK_PRIORITY       6
+#define MQTT_CLAIM_INTERVAL_MS   5000   // 申领间隔时间(ms)
+#define MQTT_MAX_CLAIM_ATTEMPTS  5      // 最大申领次数
 #define MQTT_RESTART_DELAY_COUNT 24 * 5 // 重启延迟计数(每计数单位2秒)
-#define MQTT_LED_BLINK_INTERVAL 250     // LED闪烁间隔(ms)
-#define MQTT_LED_BLINK_TIMES 6          // 每次循环闪烁次数
-#define MQTT_TOPIC_MAX_LEN 68           // 主题最大长度
-#define MQTT_MSG_MAX_LEN 64             // 消息最大长度
+#define MQTT_LED_BLINK_INTERVAL  250    // LED闪烁间隔(ms)
+#define MQTT_LED_BLINK_TIMES     6      // 每次循环闪烁次数
+#define MQTT_TOPIC_MAX_LEN       68     // 主题最大长度
+#define MQTT_MSG_MAX_LEN         64     // 消息最大长度
 
 /* Private macro -------------------------------------------------------------*/
 // 外部可见的状态标志
@@ -35,7 +35,7 @@ uint8_t mqtt_pub_flag = 0;     // MQTT推送设置状态
 
 /****************************MQTT通信变量**************************************/
 static const char *TAG = "MQTT_PRIVATE";
-uint32_t feed_mqtt_id = 0; // 投食消息ID
+uint32_t           feed_mqtt_id = 0; // 投食消息ID
 
 /* Private function prototypes -----------------------------------------------*/
 static void mqtt_handle_connected_state(void);
@@ -133,7 +133,6 @@ static void mqtt_handle_disconnected_state(void)
     // LED闪烁指示未连接状态
     for (uint8_t i = 0; i < MQTT_LED_BLINK_TIMES; i++)
     {
-        ESP_LOGW(TAG, "mqtt_connect_flag = %d", mqtt_connect_flag);
         gpio_set_level(NETING_LED, 0);
         vTaskDelay(MQTT_LED_BLINK_INTERVAL / portTICK_PERIOD_MS);
         gpio_set_level(NETING_LED, 1);
@@ -166,7 +165,6 @@ void mqtt_send_task(void *pvParameters)
         {
             mqtt_handle_disconnected_state();
         }
-
         vTaskDelay(2000 / portTICK_PERIOD_MS);
     }
 }
@@ -205,7 +203,7 @@ void replay_cloud(char *action, uint16_t code, long msg_id)
 void app_feed_timeout(uint16_t code)
 {
     char temp[MQTT_MSG_MAX_LEN] = {0};
-    int ret;
+    int  ret;
 
     if (code != 0)
     {
@@ -234,7 +232,7 @@ void app_feed_timeout(uint16_t code)
 void replay_keyfeed(uint16_t code)
 {
     char temp[MQTT_MSG_MAX_LEN] = {0};
-    int ret;
+    int  ret;
 
     if (code != 0)
     {
@@ -323,7 +321,7 @@ int parse_data(char *data, int data_len)
 
     // 获取消息ID
     uint32_t msg_id = 0;
-    cJSON *msg_id_item = cJSON_GetObjectItem(root, "msg_id");
+    cJSON   *msg_id_item = cJSON_GetObjectItem(root, "msg_id");
     if (msg_id_item != NULL && cJSON_IsNumber(msg_id_item))
     {
         msg_id = msg_id_item->valueint;

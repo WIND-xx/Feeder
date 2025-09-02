@@ -8,6 +8,7 @@ typedef struct aht20_data
     float humidity;
 } aht20_data_t;
 extern QueueHandle_t aht20_queue; // aht20队列
+
 void aht20_init(void);
 
 #endif

@@ -3,15 +3,15 @@
 static const char *TAG = "monitor_task";
 
 // I2C配置参数
-#define I2C_MASTER_NUM I2C_NUM_0    // I2C端口号
-#define I2C_MASTER_FREQ_HZ 100000   // I2C时钟频率
-#define I2C_MASTER_TX_BUF_DISABLE 0 // 禁用发送缓冲区
-#define I2C_MASTER_RX_BUF_DISABLE 0 // 禁用接收缓冲区
+#define I2C_MASTER_NUM            I2C_NUM_0 // I2C端口号
+#define I2C_MASTER_FREQ_HZ        100000    // I2C时钟频率
+#define I2C_MASTER_TX_BUF_DISABLE 0         // 禁用发送缓冲区
+#define I2C_MASTER_RX_BUF_DISABLE 0         // 禁用接收缓冲区
 
 // INA226配置参数
-#define INA226_I2C_ADDR 0x40         // I2C地址 (默认地址)
+#define INA226_I2C_ADDR       0x40   // I2C地址 (默认地址)
 #define INA226_SHUNT_RESISTOR 0.005f // 分流电阻值 (欧姆)
-#define INA226_MAX_CURRENT 3.2f      // 最大电流 (安培)
+#define INA226_MAX_CURRENT    3.2f   // 最大电流 (安培)
 
 typedef struct
 {
@@ -21,7 +21,7 @@ typedef struct
     float power;         // 功率 (W)
 } ina226_data_t;
 
-QueueHandle_t ina226_queue;             // 队列句柄，用于传输INA226数据
+QueueHandle_t           ina226_queue;   // 队列句柄，用于传输INA226数据
 i2c_master_bus_handle_t i2c_bus_handle; // I2C总线句柄
 i2c_master_dev_handle_t dev_handle;     // ina226设备句柄
 

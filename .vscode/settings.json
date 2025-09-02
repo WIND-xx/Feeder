@@ -59,6 +59,11 @@
     "ble_hs.h": "c",
     "ble.h": "c",
     "ble_att.h": "c",
-    "esp_nimble_hci.h": "c"
-  }
+    "esp_nimble_hci.h": "c",
+    "mcpwm.h": "c",
+    "pwm_tools.h": "c",
+    "mcpwm_periph.h": "c",
+    "ledc.h": "c"
+  },
+  "idf.currentSetup": "/home/cc/esp/esp-idf5.5"
 }

@@ -13,26 +13,26 @@
 static const char *TAG = "HX711";
 
 // 常量定义
-#define CLOCK_DELAY_US 1                  // 时钟延迟（微秒）
-#define FILTER_SAMPLE_SIZE 20             // 滤波采样次数
-#define FILTER_DISCARD_COUNT 2            // 滤波丢弃数据个数（首尾各丢弃2个）
-#define WEIGHT_TASK_DELAY_MS 500          // 重量测量任务周期（毫秒）
-#define WEIGHT_TASK_STACK_SIZE 6144       // 任务栈大小（6KB）
-#define WEIGHT_TASK_PRIORITY 6            // 任务优先级
-#define HX711_READY_TIMEOUT_MS 100        // HX711就绪超时时间（毫秒）
-#define DEFAULT_HX711_STD 8602680         // 默认HX711标准值
+#define CLOCK_DELAY_US            20      // 时钟延迟（微秒）
+#define FILTER_SAMPLE_SIZE        20      // 滤波采样次数
+#define FILTER_DISCARD_COUNT      2       // 滤波丢弃数据个数（首尾各丢弃2个）
+#define WEIGHT_TASK_DELAY_MS      500     // 重量测量任务周期（毫秒）
+#define WEIGHT_TASK_STACK_SIZE    6144    // 任务栈大小（6KB）
+#define WEIGHT_TASK_PRIORITY      6       // 任务优先级
+#define HX711_READY_TIMEOUT_MS    100     // HX711就绪超时时间（毫秒）
+#define DEFAULT_HX711_STD         8602680 // 默认HX711标准值
 #define DEFAULT_CALIBRATION_VALUE 50680.0 // 默认校准值
 
 // 静态函数声明
-static int compare_uint32(const void *a, const void *b);
+static int  compare_uint32(const void *a, const void *b);
 static void hx711_delay_us(uint32_t us);
 
 // 模块变量
 static hx711_gain gain_config = eGAIN_64;
-static uint32_t hx711_std_value = 0;
-static float calibration_factor = 0;
-static int32_t raw_diff_value = 0;
-float weight_data = 0; // 单位：克
+static uint32_t   hx711_std_value = 0;
+static float      calibration_factor = 0;
+static int32_t    raw_diff_value = 0;
+float             weight_data = 0; // 单位：克
 
 /**
  * @brief 微秒级延迟函数
@@ -58,10 +58,8 @@ static int compare_uint32(const void *a, const void *b)
     uint32_t val_a = *(const uint32_t *)a;
     uint32_t val_b = *(const uint32_t *)b;
 
-    if (val_a < val_b)
-        return -1;
-    if (val_a > val_b)
-        return 1;
+    if (val_a < val_b) return -1;
+    if (val_a > val_b) return 1;
     return 0;
 }
 

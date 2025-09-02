@@ -11,8 +11,9 @@
 #include "common.h"
 
 static const char *TAG0 = "MONITOR";
-uint16_t           feed_time = 0; // 投食时间记时间(本次投食时间)
-uint16_t           feed_max = 0;  // 限定最长投食时间
+
+uint16_t feed_time = 0; // 投食时间记时间(本次投食时间)
+uint16_t feed_max = 0;  // 限定最长投食时间
 
 /**
  * @brief 看门狗及系统监视线程

@@ -2,10 +2,10 @@
 
 const char *TAG = "ds18b20_task";
 
-#define EXAMPLE_ONEWIRE_BUS_GPIO GPIO_NUM_27
+#define EXAMPLE_ONEWIRE_BUS_GPIO    GPIO_NUM_27
 #define EXAMPLE_ONEWIRE_MAX_DS18B20 1
 
-float water_temperature = 0;
+float                   water_temperature = 0;
 ds18b20_device_handle_t ds18b20s[EXAMPLE_ONEWIRE_MAX_DS18B20];
 
 void ds18b20_driver_init(void)
@@ -20,10 +20,10 @@ void ds18b20_driver_init(void)
     };
     ESP_ERROR_CHECK(onewire_new_bus_rmt(&bus_config, &rmt_config, &bus));
 
-    int ds18b20_device_num = 0;
+    int                          ds18b20_device_num = 0;
     onewire_device_iter_handle_t iter = NULL;
-    onewire_device_t next_onewire_device;
-    esp_err_t search_result = ESP_OK;
+    onewire_device_t             next_onewire_device;
+    esp_err_t                    search_result = ESP_OK;
 
     // create 1-wire device iterator, which is used for device search
     ESP_ERROR_CHECK(onewire_new_device_iter(bus, &iter));

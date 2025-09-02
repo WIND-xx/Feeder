@@ -18,20 +18,20 @@
 static const char *manuf_name = "EV IOT";
 static const char *model_num = "Feeder Config";
 static const char *tag = "NimBLE_BLE";
-bool notify_state = false;                                          // 客户端订阅状态（默认未订阅）
-bool ble_connected_flag = false;                                    // BLE连接状态（默认未连接）
-uint8_t ble_receive_flag = 0;                                       // 数据接收标志（0=无数据，1=指令错误，2=指令正确）
-uint16_t conn_handle = 0;                                           // BLE连接句柄（默认无效）
-uint16_t hrs_hrm_handle = 0;                                        // 安全测试特征值句柄
-static char device_name[64] = {0};                                  // 设备广播名（含MAC地址）
-static int blehr_gap_event(struct ble_gap_event *event, void *arg); // GAP事件回调
-static uint8_t blehr_addr_type;                                     // BLE设备地址类型
+bool               notify_state = false;       // 客户端订阅状态（默认未订阅）
+bool               ble_connected_flag = false; // BLE连接状态（默认未连接）
+uint8_t            ble_receive_flag = 0;       // 数据接收标志（0=无数据，1=指令错误，2=指令正确）
+uint16_t           conn_handle = 0;            // BLE连接句柄（默认无效）
+uint16_t           hrs_hrm_handle = 0;         // 安全测试特征值句柄
+static char        device_name[64] = {0};      // 设备广播名（含MAC地址）
+static int         blehr_gap_event(struct ble_gap_event *event, void *arg); // GAP事件回调
+static uint8_t     blehr_addr_type;                                         // BLE设备地址类型
 
 /* Private define ------------------------------------------------------------*/
-#define BLE_SEND_WAIT_MAX_MS 5000         // 发送前等待订阅的最大时间（ms）
-#define BLE_CONNECT_TIMEOUT_MS 120000     // 连接后无操作超时时间（ms，120秒）
+#define BLE_SEND_WAIT_MAX_MS      5000    // 发送前等待订阅的最大时间（ms）
+#define BLE_CONNECT_TIMEOUT_MS    120000  // 连接后无操作超时时间（ms，120秒）
 #define BLE_DISCONNECT_TIMEOUT_MS 3600000 // 断开后超时重启时间（ms，1小时）
-#define TASK_DELAY_MS 100                 // 任务循环延迟（ms）
+#define TASK_DELAY_MS             100     // 任务循环延迟（ms）
 
 /* Private macro -------------------------------------------------------------*/
 SemaphoreHandle_t register_sem; // 预留：GATT服务注册同步信号量（暂未使用）
@@ -163,22 +163,22 @@ static int gatt_svr_chr_access_sec_test(uint16_t conn_handle, uint16_t attr_hand
     int rc = 0;
     switch (ctxt->op)
     {
-    // 处理读请求（返回设备当前状态）
-    case BLE_GATT_ACCESS_OP_READ_CHR: {
-        const char *device_status = "{\"status\":\"idle\",\"device_type\":\"feeder\"}"; // 设备状态JSON
-        rc = os_mbuf_append(ctxt->om, device_status, strlen(device_status));            // 将数据写入响应缓冲区
-        return (rc == 0) ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES; // 成功返回0，失败返回资源不足错误
-    }
+        // 处理读请求（返回设备当前状态）
+        case BLE_GATT_ACCESS_OP_READ_CHR: {
+            const char *device_status = "{\"status\":\"idle\",\"device_type\":\"feeder\"}"; // 设备状态JSON
+            rc = os_mbuf_append(ctxt->om, device_status, strlen(device_status));            // 将数据写入响应缓冲区
+            return (rc == 0) ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES; // 成功返回0，失败返回资源不足错误
+        }
 
-    // 处理写请求（调用写数据处理函数）
-    case BLE_GATT_ACCESS_OP_WRITE_CHR:
-        rc = gatt_svr_chr_write(ctxt->om);
-        return (rc == 0) ? 0 : BLE_ATT_ERR_UNLIKELY; // 成功返回0，失败返回异常错误
+        // 处理写请求（调用写数据处理函数）
+        case BLE_GATT_ACCESS_OP_WRITE_CHR:
+            rc = gatt_svr_chr_write(ctxt->om);
+            return (rc == 0) ? 0 : BLE_ATT_ERR_UNLIKELY; // 成功返回0，失败返回异常错误
 
-    // 其他操作（未支持）
-    default:
-        ESP_LOGE(tag, "不支持的GATT操作类型: %d", ctxt->op);
-        return BLE_ATT_ERR_UNLIKELY;
+        // 其他操作（未支持）
+        default:
+            ESP_LOGE(tag, "不支持的GATT操作类型: %d", ctxt->op);
+            return BLE_ATT_ERR_UNLIKELY;
     }
 }
 
@@ -197,7 +197,7 @@ static int gatt_svr_chr_access_device_info(uint16_t conn_handle, uint16_t attr_h
 
     // 提取特征UUID（16位标准UUID）
     uint16_t uuid = ble_uuid_u16(ctxt->chr->uuid);
-    int rc = 0;
+    int      rc = 0;
 
     // 根据UUID返回对应数据
     if (uuid == GATT_MODEL_NUMBER_UUID)
@@ -226,26 +226,25 @@ static int gatt_svr_chr_access_device_info(uint16_t conn_handle, uint16_t attr_h
 void gatt_svr_register_cb(struct ble_gatt_register_ctxt *ctxt, void *arg)
 {
     char buf[BLE_UUID_STR_LEN]; // 存储UUID字符串
-    if (ctxt == NULL)
-        return;
+    if (ctxt == NULL) return;
 
     switch (ctxt->op)
     {
-    case BLE_GATT_REGISTER_OP_SVC:
-        MODLOG_DFLT(DEBUG, "GATT服务注册成功: UUID=%s, 句柄=%d\n", ble_uuid_to_str(ctxt->svc.svc_def->uuid, buf),
-                    ctxt->svc.handle);
-        break;
-    case BLE_GATT_REGISTER_OP_CHR:
-        MODLOG_DFLT(DEBUG, "GATT特征注册成功: UUID=%s, 定义句柄=%d, 值句柄=%d\n",
-                    ble_uuid_to_str(ctxt->chr.chr_def->uuid, buf), ctxt->chr.def_handle, ctxt->chr.val_handle);
-        break;
-    case BLE_GATT_REGISTER_OP_DSC:
-        MODLOG_DFLT(DEBUG, "GATT描述符注册成功: UUID=%s, 句柄=%d\n", ble_uuid_to_str(ctxt->dsc.dsc_def->uuid, buf),
-                    ctxt->dsc.handle);
-        break;
-    default:
-        MODLOG_DFLT(DEBUG, "未知的GATT注册操作类型: %d\n", ctxt->op);
-        break;
+        case BLE_GATT_REGISTER_OP_SVC:
+            MODLOG_DFLT(DEBUG, "GATT服务注册成功: UUID=%s, 句柄=%d\n", ble_uuid_to_str(ctxt->svc.svc_def->uuid, buf),
+                        ctxt->svc.handle);
+            break;
+        case BLE_GATT_REGISTER_OP_CHR:
+            MODLOG_DFLT(DEBUG, "GATT特征注册成功: UUID=%s, 定义句柄=%d, 值句柄=%d\n",
+                        ble_uuid_to_str(ctxt->chr.chr_def->uuid, buf), ctxt->chr.def_handle, ctxt->chr.val_handle);
+            break;
+        case BLE_GATT_REGISTER_OP_DSC:
+            MODLOG_DFLT(DEBUG, "GATT描述符注册成功: UUID=%s, 句柄=%d\n", ble_uuid_to_str(ctxt->dsc.dsc_def->uuid, buf),
+                        ctxt->dsc.handle);
+            break;
+        default:
+            MODLOG_DFLT(DEBUG, "未知的GATT注册操作类型: %d\n", ctxt->op);
+            break;
     }
 }
 
@@ -288,8 +287,7 @@ int gatt_svr_init(void)
  */
 void print_bytes(const uint8_t *bytes, int len)
 {
-    if (bytes == NULL || len <= 0)
-        return;
+    if (bytes == NULL || len <= 0) return;
     for (int i = 0; i < len; i++)
     {
         MODLOG_DFLT(INFO, "%s0x%02x", (i != 0) ? ":" : "", bytes[i]);
@@ -302,8 +300,7 @@ void print_bytes(const uint8_t *bytes, int len)
  */
 void print_addr(const void *addr)
 {
-    if (addr == NULL)
-        return;
+    if (addr == NULL) return;
     const uint8_t *u8p = (const uint8_t *)addr;
     MODLOG_DFLT(INFO, "%02x:%02x:%02x:%02x:%02x:%02x", u8p[5], u8p[4], u8p[3], u8p[2], u8p[1],
                 u8p[0]); // 地址字节顺序调整（ESP32默认小端）
@@ -315,8 +312,8 @@ void print_addr(const void *addr)
 static void blehr_advertise(void)
 {
     struct ble_gap_adv_params adv_params; // 广播参数
-    struct ble_hs_adv_fields fields;      // 广播数据字段
-    int rc;
+    struct ble_hs_adv_fields  fields;     // 广播数据字段
+    int                       rc;
 
     // 初始化广播字段（清空）
     memset(&fields, 0, sizeof(fields));
@@ -378,61 +375,61 @@ static int blehr_gap_event(struct ble_gap_event *event, void *arg)
 
     switch (event->type)
     {
-    // 连接建立/失败事件
-    case BLE_GAP_EVENT_CONNECT:
-        MODLOG_DFLT(INFO, "BLE连接状态: %s, 状态码=%d\n", (event->connect.status == 0) ? "成功" : "失败",
-                    event->connect.status);
-        ble_connected_flag = (event->connect.status == 0); // 更新连接状态
+        // 连接建立/失败事件
+        case BLE_GAP_EVENT_CONNECT:
+            MODLOG_DFLT(INFO, "BLE连接状态: %s, 状态码=%d\n", (event->connect.status == 0) ? "成功" : "失败",
+                        event->connect.status);
+            ble_connected_flag = (event->connect.status == 0); // 更新连接状态
 
-        if (ble_connected_flag)
-        {
-            conn_handle = event->connect.conn_handle; // 保存连接句柄（用于后续通信）
-            ESP_LOGI(tag, "BLE已连接，conn_handle=%d", conn_handle);
-        }
-        else
-        {
-            ESP_LOGW(tag, "BLE连接失败，重启广播");
-            blehr_advertise(); // 连接失败，重新启动广播
-        }
-        break;
+            if (ble_connected_flag)
+            {
+                conn_handle = event->connect.conn_handle; // 保存连接句柄（用于后续通信）
+                ESP_LOGI(tag, "BLE已连接，conn_handle=%d", conn_handle);
+            }
+            else
+            {
+                ESP_LOGW(tag, "BLE连接失败，重启广播");
+                blehr_advertise(); // 连接失败，重新启动广播
+            }
+            break;
 
-    // 连接断开事件
-    case BLE_GAP_EVENT_DISCONNECT:
-        MODLOG_DFLT(INFO, "BLE断开连接，原因码=%d\n", event->disconnect.reason);
-        // 重置连接相关状态
-        ble_connected_flag = false;
-        notify_state = false;
-        conn_handle = 0;
-        ESP_LOGI(tag, "BLE已断开，重启广播");
-        blehr_advertise(); // 断开后重新启动广播（确保设备可被再次发现）
-        break;
+        // 连接断开事件
+        case BLE_GAP_EVENT_DISCONNECT:
+            MODLOG_DFLT(INFO, "BLE断开连接，原因码=%d\n", event->disconnect.reason);
+            // 重置连接相关状态
+            ble_connected_flag = false;
+            notify_state = false;
+            conn_handle = 0;
+            ESP_LOGI(tag, "BLE已断开，重启广播");
+            blehr_advertise(); // 断开后重新启动广播（确保设备可被再次发现）
+            break;
 
-    // 广播结束事件（如广播超时）
-    case BLE_GAP_EVENT_ADV_COMPLETE:
-        MODLOG_DFLT(INFO, "BLE广播结束，重启广播\n");
-        blehr_advertise(); // 重新启动广播（永久循环）
-        break;
+        // 广播结束事件（如广播超时）
+        case BLE_GAP_EVENT_ADV_COMPLETE:
+            MODLOG_DFLT(INFO, "BLE广播结束，重启广播\n");
+            blehr_advertise(); // 重新启动广播（永久循环）
+            break;
 
-    // 客户端订阅/取消订阅事件
-    case BLE_GAP_EVENT_SUBSCRIBE:
-        // 校验是否是安全测试特征的订阅事件
-        if (event->subscribe.attr_handle == hrs_hrm_handle)
-        {
-            notify_state = event->subscribe.cur_notify; // 更新订阅状态（1=订阅，0=取消）
-            ESP_LOGI(tag, "BLE订阅状态变更: %s（conn_handle=%d）", (notify_state) ? "已订阅" : "已取消",
-                     event->subscribe.conn_handle);
-        }
-        break;
+        // 客户端订阅/取消订阅事件
+        case BLE_GAP_EVENT_SUBSCRIBE:
+            // 校验是否是安全测试特征的订阅事件
+            if (event->subscribe.attr_handle == hrs_hrm_handle)
+            {
+                notify_state = event->subscribe.cur_notify; // 更新订阅状态（1=订阅，0=取消）
+                ESP_LOGI(tag, "BLE订阅状态变更: %s（conn_handle=%d）", (notify_state) ? "已订阅" : "已取消",
+                         event->subscribe.conn_handle);
+            }
+            break;
 
-    // MTU更新事件（客户端与设备协商最大传输单元）
-    case BLE_GAP_EVENT_MTU:
-        MODLOG_DFLT(INFO, "BLE MTU更新: conn_handle=%d, 新MTU=%d\n", event->mtu.conn_handle, event->mtu.value);
-        break;
+        // MTU更新事件（客户端与设备协商最大传输单元）
+        case BLE_GAP_EVENT_MTU:
+            MODLOG_DFLT(INFO, "BLE MTU更新: conn_handle=%d, 新MTU=%d\n", event->mtu.conn_handle, event->mtu.value);
+            break;
 
-    // 其他未处理事件
-    default:
-        MODLOG_DFLT(DEBUG, "未处理的GAP事件类型: %d\n", event->type);
-        break;
+        // 其他未处理事件
+        default:
+            MODLOG_DFLT(DEBUG, "未处理的GAP事件类型: %d\n", event->type);
+            break;
     }
 
     return 0;

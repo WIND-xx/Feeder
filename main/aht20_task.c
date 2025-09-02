@@ -3,15 +3,15 @@
 
 static const char *TAG = "aht20_task";
 
-#define I2C_MASTER_NUM I2C_NUM_0  /*!< I2C port number for master dev */
-#define I2C_MASTER_FREQ_HZ 100000 /*!< I2C master clock frequency */
+#define I2C_MASTER_NUM     I2C_NUM_0 /*!< I2C port number for master dev */
+#define I2C_MASTER_FREQ_HZ 100000    /*!< I2C master clock frequency */
 
-TaskHandle_t measure_task_handle; // aht20测量任务句柄
-QueueHandle_t aht20_queue;        // aht20队列
+TaskHandle_t  measure_task_handle; // aht20测量任务句柄
+QueueHandle_t aht20_queue;         // aht20队列
 
-uint32_t temperature_raw, humidity_raw; // aht20原始数据
-aht20_data_t aht20_data;
-static i2c_bus_handle_t i2c_bus;
+uint32_t                  temperature_raw, humidity_raw; // aht20原始数据
+aht20_data_t              aht20_data;
+static i2c_bus_handle_t   i2c_bus;
 static aht20_dev_handle_t aht20 = NULL;
 
 void aht20_measure_task(void *arg)

@@ -17,8 +17,8 @@
 /* Private macro -------------------------------------------------------------*/
 static const char *TAG = "main_app";
 /* Private variables ---------------------------------------------------------*/
-uint8_t moto_status = LEISURE;
-uint8_t moto_mode = NOT_MODE;
+uint8_t           moto_status = LEISURE;
+uint8_t           moto_mode = NOT_MODE;
 SemaphoreHandle_t i2c_mutex; // I2C互斥信号量
 /* Private function prototypes -----------------------------------------------*/
 /* Private user code ---------------------------------------------------------*/
@@ -29,7 +29,7 @@ SemaphoreHandle_t i2c_mutex; // I2C互斥信号量
 void app_main(void)
 {
     uint32_t count = 0;
-    char InfoBuffer[1024];
+    char     InfoBuffer[1024];
     esp32_board_init();                          // 初始化NVS,生成设备名
     watchdog_monitor();                          // 初始化看门狗、限定投食时间。
     nvs_to_net();                                // 从nvs中读取配置信息到结构体

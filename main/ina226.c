@@ -185,7 +185,7 @@ esp_err_t ina226_get_shunt_voltage(ina226_dev_t *dev, float *voltage)
         return ESP_ERR_INVALID_ARG;
     }
 
-    uint16_t raw_data;
+    uint16_t  raw_data;
     esp_err_t ret = ina226_read_reg(dev, INA226_REG_SHUNT_VOLTAGE, &raw_data);
     if (ret != ESP_OK)
     {
@@ -208,7 +208,7 @@ esp_err_t ina226_get_bus_voltage(ina226_dev_t *dev, float *voltage)
         return ESP_ERR_INVALID_ARG;
     }
 
-    uint16_t raw_data;
+    uint16_t  raw_data;
     esp_err_t ret = ina226_read_reg(dev, INA226_REG_BUS_VOLTAGE, &raw_data);
     if (ret != ESP_OK)
     {
@@ -237,7 +237,7 @@ esp_err_t ina226_get_current(ina226_dev_t *dev, float *current)
         return ESP_ERR_INVALID_STATE;
     }
 
-    uint16_t raw_data;
+    uint16_t  raw_data;
     esp_err_t ret = ina226_read_reg(dev, INA226_REG_CURRENT, &raw_data);
     if (ret != ESP_OK)
     {
@@ -266,7 +266,7 @@ esp_err_t ina226_get_power(ina226_dev_t *dev, float *power)
         return ESP_ERR_INVALID_STATE;
     }
 
-    uint16_t raw_data;
+    uint16_t  raw_data;
     esp_err_t ret = ina226_read_reg(dev, INA226_REG_POWER, &raw_data);
     if (ret != ESP_OK)
     {

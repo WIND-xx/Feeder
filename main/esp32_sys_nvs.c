@@ -19,16 +19,16 @@
 /* Private typedef -----------------------------------------------------------*/
 // NVS命名空间宏定义（统一管理，便于修改）
 #define NVS_NAMESPACE_STORAGE "storage"     // 网络配置存储命名空间
-#define NVS_NAMESPACE_HX711 "hx711_nvs"     // HX711校准值存储命名空间
+#define NVS_NAMESPACE_HX711   "hx711_nvs"   // HX711校准值存储命名空间
 #define NVS_NAMESPACE_FEEDMAX "feedmax_nvs" // 最大投食时间存储命名空间
 
 // 4G模块AT指令宏定义（避免硬编码，便于维护）
 #define AT_CMD_FACTORY_RESET "AT+FACTORYSET\r\n"
-#define AT_CMD_DTU_TASK "AT+DTUTASK=\"0\",\"20\"\r\n"
-#define AT_CMD_MQTT_IP "AT+MQTTIP=\"mqtt.jxwserver.work\",\"1883\"\r\n"
+#define AT_CMD_DTU_TASK      "AT+DTUTASK=\"0\",\"20\"\r\n"
+#define AT_CMD_MQTT_IP       "AT+MQTTIP=\"mqtt.jxwserver.work\",\"1883\"\r\n"
 
 // 默认值定义（解决未初始化时的默认行为）
-#define DEFAULT_FEED_MAX 300        // 默认最大投食时间（秒）
+#define DEFAULT_FEED_MAX        300 // 默认最大投食时间（秒）
 #define RESTART_LED_BLINK_COUNT 10  // 重启前LED闪烁次数
 #define RESTART_LED_BLINK_DELAY 100 // 闪烁间隔（毫秒）
 
@@ -40,7 +40,7 @@ net_info config_net_info; // 外部声明网络配置结构体（假设在common
 
 /* Private function prototypes -----------------------------------------------*/
 static esp_err_t nvs_common_open(const char *namespace, nvs_open_mode_t mode, nvs_handle_t *handle);
-static void nvs_common_close(nvs_handle_t handle);
+static void      nvs_common_close(nvs_handle_t handle);
 
 /* Private user code ---------------------------------------------------------*/
 
@@ -218,7 +218,7 @@ void clean_struct(void)
 void net_to_nvs(void)
 {
     nvs_handle_t handle;
-    esp_err_t err = nvs_common_open(NVS_NAMESPACE_STORAGE, NVS_READWRITE, &handle);
+    esp_err_t    err = nvs_common_open(NVS_NAMESPACE_STORAGE, NVS_READWRITE, &handle);
     if (err != ESP_OK)
     {
         ESP_LOGE(TAG, "打开NVS失败: %s", esp_err_to_name(err));
@@ -255,7 +255,7 @@ void net_to_nvs(void)
 void nvs_to_net(void)
 {
     nvs_handle_t handle;
-    esp_err_t err = nvs_common_open(NVS_NAMESPACE_STORAGE, NVS_READONLY, &handle);
+    esp_err_t    err = nvs_common_open(NVS_NAMESPACE_STORAGE, NVS_READONLY, &handle);
     if (err != ESP_OK)
     {
         return; // 打开失败，直接返回
@@ -311,7 +311,7 @@ void nvs_to_net(void)
 void hx711_to_nvs(uint8_t type, uint32_t data)
 {
     nvs_handle_t handle;
-    esp_err_t err = nvs_common_open(NVS_NAMESPACE_HX711, NVS_READWRITE, &handle);
+    esp_err_t    err = nvs_common_open(NVS_NAMESPACE_HX711, NVS_READWRITE, &handle);
     if (err != ESP_OK)
     {
         return; // 打开失败，直接返回
@@ -362,7 +362,7 @@ void nvs_to_hx711(uint32_t *std, uint32_t *calib)
     }
 
     nvs_handle_t handle;
-    esp_err_t err = nvs_common_open(NVS_NAMESPACE_HX711, NVS_READONLY, &handle);
+    esp_err_t    err = nvs_common_open(NVS_NAMESPACE_HX711, NVS_READONLY, &handle);
     if (err != ESP_OK)
     {
         return; // 打开失败，直接返回
@@ -411,7 +411,7 @@ void nvs_to_hx711(uint32_t *std, uint32_t *calib)
 void feedmax_to_nvs(uint16_t data)
 {
     nvs_handle_t handle;
-    esp_err_t err = nvs_common_open(NVS_NAMESPACE_FEEDMAX, NVS_READWRITE, &handle);
+    esp_err_t    err = nvs_common_open(NVS_NAMESPACE_FEEDMAX, NVS_READWRITE, &handle);
     if (err != ESP_OK)
     {
         return; // 打开失败，直接返回
@@ -454,7 +454,7 @@ void nvs_to_feedmax(uint16_t *data)
     }
 
     nvs_handle_t handle;
-    esp_err_t err = nvs_common_open(NVS_NAMESPACE_FEEDMAX, NVS_READONLY, &handle);
+    esp_err_t    err = nvs_common_open(NVS_NAMESPACE_FEEDMAX, NVS_READONLY, &handle);
     if (err != ESP_OK)
     {
         // 打开失败时使用默认值

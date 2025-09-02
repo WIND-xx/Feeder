@@ -18,13 +18,13 @@
 #include "esp_log.h"
 // 设置接收方接收的连续和相同字符的数目，它定义了一个UART模式
 #define PATTERN_CHR_NUM (3)
-#define BUF_SIZE (1024)
-static const char *TAG = "UART_4G";
+#define BUF_SIZE        (1024)
+static const char   *TAG = "UART_4G";
 static QueueHandle_t uart1_queue;
-static uint8_t compare_private_temp[64] = {0};
-static uint8_t mqtt_para_flag = 0;
-char mqtt_para_init[64] = {0};
-ATResult_TypeDef GM196_ATResult;
+static uint8_t       compare_private_temp[64] = {0};
+static uint8_t       mqtt_para_flag = 0;
+char                 mqtt_para_init[64] = {0};
+ATResult_TypeDef     GM196_ATResult;
 
 void send_4g(char *data)
 {
@@ -129,8 +129,8 @@ void parse_uart_data(char *data, uint8_t length)
 static void uart_event_task(void *pvParameters)
 {
     uart_event_t event;
-    size_t buffered_size;
-    uint8_t *dtmp = (uint8_t *)malloc(BUF_SIZE);
+    size_t       buffered_size;
+    uint8_t     *dtmp = (uint8_t *)malloc(BUF_SIZE);
     for (;;)
     {
         // Waiting for UART event.
@@ -140,77 +140,77 @@ static void uart_event_task(void *pvParameters)
             // ESP_LOGI(TAG, "uart[%d] event:", UART_NUM_1);
             switch (event.type)
             {
-            // Event of UART receving data
-            /*We'd better handler data event fast, there would be much more data events than
-            other types of events. If we take too much time on data event, the queue might
-            be full.*/
-            case UART_DATA:
-                uart_read_bytes(UART_NUM_1, dtmp, event.size, portMAX_DELAY);
-                ESP_LOGI(TAG, "[UART Recv]:%d,%s", event.size, dtmp);
-                if (strstr((char *)dtmp, "\"method\"") != NULL)
-                {
-                    parse_data((char *)dtmp, event.size);
-                }
-                else
-                {
-                    parse_uart_data((char *)dtmp, event.size);
-                }
-                break;
-            // Event of HW FIFO overflow detected
-            case UART_FIFO_OVF:
-                ESP_LOGI(TAG, "hw fifo overflow");
-                // If fifo overflow happened, you should consider adding flow control for your application.
-                // The ISR has already reset the rx FIFO,
-                // As an example, we directly flush the rx buffer here in order to read more data.
-                uart_flush_input(UART_NUM_1);
-                xQueueReset(uart1_queue);
-                break;
-            // Event of UART ring buffer full
-            case UART_BUFFER_FULL:
-                ESP_LOGI(TAG, "ring buffer full");
-                // If buffer full happened, you should consider encreasing your buffer size
-                // As an example, we directly flush the rx buffer here in order to read more data.
-                uart_flush_input(UART_NUM_1);
-                xQueueReset(uart1_queue);
-                break;
-            // Event of UART RX break detected
-            case UART_BREAK:
-                ESP_LOGI(TAG, "uart rx break");
-                break;
-            // Event of UART parity check error
-            case UART_PARITY_ERR:
-                ESP_LOGI(TAG, "uart parity error");
-                break;
-            // Event of UART frame error
-            case UART_FRAME_ERR:
-                ESP_LOGI(TAG, "uart frame error");
-                break;
-            // UART_PATTERN_DET
-            case UART_PATTERN_DET:
-                uart_get_buffered_data_len(UART_NUM_1, &buffered_size);
-                int pos = uart_pattern_pop_pos(UART_NUM_1);
-                ESP_LOGI(TAG, "[UART PATTERN DETECTED] pos: %d, buffered size: %d", pos, buffered_size);
-                if (pos == -1)
-                {
-                    // There used to be a UART_PATTERN_DET event, but the pattern position queue is full so that it
-                    // can not record the position. We should set a larger queue size. As an example, we directly
-                    // flush the rx buffer here.
+                // Event of UART receving data
+                /*We'd better handler data event fast, there would be much more data events than
+                other types of events. If we take too much time on data event, the queue might
+                be full.*/
+                case UART_DATA:
+                    uart_read_bytes(UART_NUM_1, dtmp, event.size, portMAX_DELAY);
+                    ESP_LOGI(TAG, "[UART Recv]:%d,%s", event.size, dtmp);
+                    if (strstr((char *)dtmp, "\"method\"") != NULL)
+                    {
+                        parse_data((char *)dtmp, event.size);
+                    }
+                    else
+                    {
+                        parse_uart_data((char *)dtmp, event.size);
+                    }
+                    break;
+                // Event of HW FIFO overflow detected
+                case UART_FIFO_OVF:
+                    ESP_LOGI(TAG, "hw fifo overflow");
+                    // If fifo overflow happened, you should consider adding flow control for your application.
+                    // The ISR has already reset the rx FIFO,
+                    // As an example, we directly flush the rx buffer here in order to read more data.
                     uart_flush_input(UART_NUM_1);
-                }
-                else
-                {
-                    uart_read_bytes(UART_NUM_1, dtmp, pos, 100 / portTICK_PERIOD_MS);
-                    uint8_t pat[PATTERN_CHR_NUM + 1];
-                    memset(pat, 0, sizeof(pat));
-                    uart_read_bytes(UART_NUM_1, pat, PATTERN_CHR_NUM, 100 / portTICK_PERIOD_MS);
-                    ESP_LOGI(TAG, "read data: %s", dtmp);
-                    ESP_LOGI(TAG, "read pat : %s", pat);
-                }
-                break;
-            // Others
-            default:
-                ESP_LOGI(TAG, "uart event type: %d", event.type);
-                break;
+                    xQueueReset(uart1_queue);
+                    break;
+                // Event of UART ring buffer full
+                case UART_BUFFER_FULL:
+                    ESP_LOGI(TAG, "ring buffer full");
+                    // If buffer full happened, you should consider encreasing your buffer size
+                    // As an example, we directly flush the rx buffer here in order to read more data.
+                    uart_flush_input(UART_NUM_1);
+                    xQueueReset(uart1_queue);
+                    break;
+                // Event of UART RX break detected
+                case UART_BREAK:
+                    ESP_LOGI(TAG, "uart rx break");
+                    break;
+                // Event of UART parity check error
+                case UART_PARITY_ERR:
+                    ESP_LOGI(TAG, "uart parity error");
+                    break;
+                // Event of UART frame error
+                case UART_FRAME_ERR:
+                    ESP_LOGI(TAG, "uart frame error");
+                    break;
+                // UART_PATTERN_DET
+                case UART_PATTERN_DET:
+                    uart_get_buffered_data_len(UART_NUM_1, &buffered_size);
+                    int pos = uart_pattern_pop_pos(UART_NUM_1);
+                    ESP_LOGI(TAG, "[UART PATTERN DETECTED] pos: %d, buffered size: %d", pos, buffered_size);
+                    if (pos == -1)
+                    {
+                        // There used to be a UART_PATTERN_DET event, but the pattern position queue is full so that it
+                        // can not record the position. We should set a larger queue size. As an example, we directly
+                        // flush the rx buffer here.
+                        uart_flush_input(UART_NUM_1);
+                    }
+                    else
+                    {
+                        uart_read_bytes(UART_NUM_1, dtmp, pos, 100 / portTICK_PERIOD_MS);
+                        uint8_t pat[PATTERN_CHR_NUM + 1];
+                        memset(pat, 0, sizeof(pat));
+                        uart_read_bytes(UART_NUM_1, pat, PATTERN_CHR_NUM, 100 / portTICK_PERIOD_MS);
+                        ESP_LOGI(TAG, "read data: %s", dtmp);
+                        ESP_LOGI(TAG, "read pat : %s", pat);
+                    }
+                    break;
+                // Others
+                default:
+                    ESP_LOGI(TAG, "uart event type: %d", event.type);
+                    break;
             }
         }
     }

@@ -43,7 +43,6 @@
 #include "esp_wifi.h"
 #include "esp_eth_mac.h"
 #include "esp_eth_phy.h"
-#include "esp_wpa2.h"
 #include "esp_smartconfig.h"
 
 #include "lwip/dns.h"
@@ -78,8 +77,6 @@
 /* ---------------------------- 外设驱动头文件 ---------------------------- */
 #include "driver/gpio.h"
 #include "driver/uart.h"
-#include "driver/ledc.h"
-#include "driver/mcpwm.h"
 
 /* ---------------------------- 传感器与执行器头文件 ---------------------------- */
 #include "ds18b20.h"
@@ -112,12 +109,12 @@
 #define NETING_LED GPIO_NUM_13 // 网络指示灯
 
 // 系统控制引脚
-#define WATCH_DOG GPIO_NUM_32  // 看门狗喂狗引脚
+#define WATCH_DOG  GPIO_NUM_32 // 看门狗喂狗引脚
 #define CONFIG_KEY GPIO_NUM_22 // 用户按键
 
 // 传感器引脚
-#define DIO_PIN GPIO_NUM_19     // HX711数据引脚
-#define CLK_PIN GPIO_NUM_21     // HX711时钟引脚
+#define DIO_PIN     GPIO_NUM_19 // HX711数据引脚
+#define CLK_PIN     GPIO_NUM_21 // HX711时钟引脚
 #define DS18B20_PIN GPIO_NUM_27 // DS18B20温度传感器引脚
 
 // I2C总线引脚
@@ -125,13 +122,13 @@
 #define I2C_MASTER_SDA_IO 4  // SDA线
 
 /* ---------------------------- 功能配置宏 ---------------------------- */
-#define RELAY 1   // 1:继电器驱动, 0:H桥芯片驱动
+#define RELAY   1 // 1:继电器驱动, 0:H桥芯片驱动
 #define MODE_4G 0 // 1:GM196模块, 0:ML307R模块
 
 #define FEED_TIME_MAX 300 // 最大投食时间
 
 // 格式宏
-#define MACSTR "%02x:%02x:%02x:%02x:%02x:%02x"
+#define MACSTR     "%02x:%02x:%02x:%02x:%02x:%02x"
 #define MAC2STR(a) (a)[0], (a)[1], (a)[2], (a)[3], (a)[4], (a)[5]
 
 /* ---------------------------- 枚举类型定义 ---------------------------- */
@@ -156,9 +153,9 @@ typedef enum
 } MotoStatus;
 
 /* ---------------------------- 外部变量声明 ---------------------------- */
-extern uint8_t moto_mode;           // 电机工作模式
-extern uint8_t moto_status;         // 电机运行状态
-extern uint16_t feed_time;          // 投食时间
-extern SemaphoreHandle_t i2c_mutex; // I2C总线互斥信号量
+extern uint8_t           moto_mode;   // 电机工作模式
+extern uint8_t           moto_status; // 电机运行状态
+extern uint16_t          feed_time;   // 投食时间
+extern SemaphoreHandle_t i2c_mutex;   // I2C总线互斥信号量
 
 #endif /* __COMMON_H */
