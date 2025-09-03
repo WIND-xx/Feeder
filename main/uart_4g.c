@@ -1,13 +1,3 @@
-/**
- * @file hx711.c
- * @author LiuYang (new0youth@qq.com)
- * @brief
- * @version 1.0
- * @date 2023-06-02
- *
- * @copyright Copyright (c) 2023
- *
- */
 #include "common.h"
 #include <stdio.h>
 #include <string.h>
@@ -16,21 +6,31 @@
 #include "freertos/queue.h"
 #include "driver/uart.h"
 #include "esp_log.h"
+
 // 设置接收方接收的连续和相同字符的数目，它定义了一个UART模式
-#define PATTERN_CHR_NUM (3)
-#define BUF_SIZE        (1024)
+#define PATTERN_CHR_NUM  (3)
+#define BUF_SIZE         (1024)
+#define INIT_4G_DELAY_MS (15000)
 static const char   *TAG = "UART_4G";
 static QueueHandle_t uart1_queue;
 static uint8_t       compare_private_temp[64] = {0};
 static uint8_t       mqtt_para_flag = 0;
 char                 mqtt_para_init[64] = {0};
 ATResult_TypeDef     GM196_ATResult;
+// 添加互斥锁保护共享变量
+static SemaphoreHandle_t at_result_mutex = NULL;
 
-void send_4g(char *data)
+int send_4g(char *data)
 {
     ESP_LOGI(TAG, "[UART Send]:%d,%s", strlen(data), data);
-    uart_write_bytes(UART_NUM_1, (const char *)data, strlen(data));
+    int ret = uart_write_bytes(UART_NUM_1, (const char *)data, strlen(data));
+    if (ret < 0)
+    {
+        ESP_LOGE(TAG, "Failed to send data via UART");
+    }
+    return ret;
 }
+
 /**
  * @brief 向4G模组发送或命令
  * @param command 需要发送的命令，需要携带\r\n
@@ -41,14 +41,37 @@ void send_4g(char *data)
 void send_4g_cmd_check(char *command, uint8_t wait, uint8_t retry, ATResult_TypeDef check)
 {
     uint16_t tryCnt = 0;
-    GM196_ATResult &= ~check;
-    while (tryCnt < retry && (GM196_ATResult & check) != check)
+
+    // 添加互斥锁保护
+    if (at_result_mutex == NULL)
+    {
+        at_result_mutex = xSemaphoreCreateMutex();
+    }
+
+    if (xSemaphoreTake(at_result_mutex, portMAX_DELAY) == pdTRUE)
+    {
+        GM196_ATResult &= ~check;
+        xSemaphoreGive(at_result_mutex);
+    }
+
+    while (tryCnt < retry)
     {
         send_4g(command);
         tryCnt++;
         for (uint8_t x = 0; x < wait; x++)
         {
             vTaskDelay(1000 / portTICK_PERIOD_MS);
+        }
+
+        // 检查条件是否满足
+        if (xSemaphoreTake(at_result_mutex, portMAX_DELAY) == pdTRUE)
+        {
+            bool condition_met = (GM196_ATResult & check) == check;
+            xSemaphoreGive(at_result_mutex);
+            if (condition_met)
+            {
+                break;
+            }
         }
     }
 }
@@ -85,7 +108,17 @@ void parse_uart_data(char *data, uint8_t length)
         }
         else if (strstr(data, mqtt_para_init) != NULL) // 连接参数为Feed-4G-xx,说明并未配网
         {
-            GM196_ATResult |= AT_MQTT_INT;
+            // 添加互斥锁保护
+            if (at_result_mutex == NULL)
+            {
+                at_result_mutex = xSemaphoreCreateMutex();
+            }
+
+            if (xSemaphoreTake(at_result_mutex, portMAX_DELAY) == pdTRUE)
+            {
+                GM196_ATResult |= AT_MQTT_INT;
+                xSemaphoreGive(at_result_mutex);
+            }
             mqtt_para_flag++;
         }
         else // 待测试
@@ -113,24 +146,63 @@ void parse_uart_data(char *data, uint8_t length)
 
     if (strstr(data, "+FACTORYSET=\"1\"") != NULL)
     {
-        GM196_ATResult |= AT_FACT_SET;
+        // 添加互斥锁保护
+        if (at_result_mutex == NULL)
+        {
+            at_result_mutex = xSemaphoreCreateMutex();
+        }
+
+        if (xSemaphoreTake(at_result_mutex, portMAX_DELAY) == pdTRUE)
+        {
+            GM196_ATResult |= AT_FACT_SET;
+            xSemaphoreGive(at_result_mutex);
+        }
     }
 
     if (strstr(data, "+DTUTASK=\"0\",\"20\"") != NULL)
     {
-        GM196_ATResult |= AT_DTU_TASK;
+        // 添加互斥锁保护
+        if (at_result_mutex == NULL)
+        {
+            at_result_mutex = xSemaphoreCreateMutex();
+        }
+
+        if (xSemaphoreTake(at_result_mutex, portMAX_DELAY) == pdTRUE)
+        {
+            GM196_ATResult |= AT_DTU_TASK;
+            xSemaphoreGive(at_result_mutex);
+        }
     }
 
     if (strstr(data, "+MQTTIP=\"mqtt.jxwserver.work\",\"1883\"") != NULL)
     {
-        GM196_ATResult |= AT_MQIP_INT;
+        // 添加互斥锁保护
+        if (at_result_mutex == NULL)
+        {
+            at_result_mutex = xSemaphoreCreateMutex();
+        }
+
+        if (xSemaphoreTake(at_result_mutex, portMAX_DELAY) == pdTRUE)
+        {
+            GM196_ATResult |= AT_MQIP_INT;
+            xSemaphoreGive(at_result_mutex);
+        }
     }
 }
+
 static void uart_event_task(void *pvParameters)
 {
     uart_event_t event;
     size_t       buffered_size;
-    uint8_t     *dtmp = (uint8_t *)malloc(BUF_SIZE);
+    // 将内存分配移到函数开始处，确保在所有退出路径上都能释放
+    uint8_t *dtmp = (uint8_t *)malloc(BUF_SIZE);
+    if (dtmp == NULL)
+    {
+        ESP_LOGE(TAG, "Not enough memory for dtmp buffer");
+        vTaskDelete(NULL);
+        return;
+    }
+
     for (;;)
     {
         // Waiting for UART event.
@@ -221,14 +293,24 @@ static void uart_event_task(void *pvParameters)
 
 static void init_4g_task(void *pvParameters)
 {
-    sprintf((char *)compare_private_temp, "+MQTT=\"%s\",\"%s\",", config_net_info.devicename,
-            config_net_info.devicename);
+    // 添加边界检查，防止缓冲区溢出
+    int len = snprintf((char *)compare_private_temp, sizeof(compare_private_temp), "+MQTT=\"%s\",\"%s\",",
+                       config_net_info.devicename, config_net_info.devicename);
+    if (len >= sizeof(compare_private_temp))
+    {
+        ESP_LOGW(TAG, "compare_private_temp buffer may be truncated");
+    }
     ESP_LOGI(TAG, "检测MQTT参数是否以下开头:%s", compare_private_temp);
-    sprintf((char *)mqtt_para_init, "+MQTT=\"Feed-4G-%ld\",\"\",\"\"", esp_random());
+
+    len = snprintf((char *)mqtt_para_init, sizeof(mqtt_para_init), "+MQTT=\"Feed-4G-%ld\",\"\",\"\"", esp_random());
+    if (len >= sizeof(mqtt_para_init))
+    {
+        ESP_LOGW(TAG, "mqtt_para_init buffer may be truncated");
+    }
 
     printf("-------重启4G模块!!!-------\r\n");
-    send_4g("AT+REST\r\n");                     // 确保初始化
-    vTaskDelay(23 * 1000 / portTICK_PERIOD_MS); // 等待一下MQTT连接
+    send_4g("AT+REST\r\n");
+    vTaskDelay(INIT_4G_DELAY_MS / portTICK_PERIOD_MS); // 等待一下MQTT连接
 
     send_4g("AT+MQTT?\r\n"); // 查询MQTT参数
     vTaskDelay(1000 / portTICK_PERIOD_MS);
@@ -238,9 +320,16 @@ static void init_4g_task(void *pvParameters)
         if (strlen(config_net_info.devicepass) >= 6) // 判断是否存在mqtt密钥
         {
             char temp[80] = {0};
-            sprintf(temp, "AT+MQTT=\"%s\",\"%s\",\"%s\"", config_net_info.devicename, config_net_info.devicename,
-                    config_net_info.devicepass);
-            send_4g(temp);
+            int  len = snprintf(temp, sizeof(temp), "AT+MQTT=\"%s\",\"%s\",\"%s\"", config_net_info.devicename,
+                                config_net_info.devicename, config_net_info.devicepass);
+            if (len < sizeof(temp))
+            {
+                send_4g(temp);
+            }
+            else
+            {
+                ESP_LOGE(TAG, "MQTT command too long for temp buffer");
+            }
         }
         else
         {
@@ -266,6 +355,7 @@ static void init_4g_task(void *pvParameters)
     }
     vTaskDelete(NULL);
 }
+
 void init_uart(void)
 {
     // 设置串口日志等级
@@ -289,6 +379,13 @@ void init_uart(void)
     uart_enable_pattern_det_baud_intr(UART_NUM_1, '+', PATTERN_CHR_NUM, 9, 0, 0);
     // Reset the pattern queue length to record at most 20 pattern positions.
     uart_pattern_queue_reset(UART_NUM_1, 20);
+
+    // 创建互斥锁
+    at_result_mutex = xSemaphoreCreateMutex();
+    if (at_result_mutex == NULL)
+    {
+        ESP_LOGE(TAG, "Failed to create mutex for AT result");
+    }
 
     // 创建串口中断事件函数
     xTaskCreate(uart_event_task, "uart_event_task", 2048, NULL, 12, NULL);

@@ -24,7 +24,7 @@ extern ATResult_TypeDef GM196_ATResult;
 
 extern char mqtt_para_init[64];
 
-void send_4g(char *data);
+int  send_4g(char *data);
 void send_4g_cmd_check(char *command, uint8_t wait, uint8_t retry, ATResult_TypeDef check);
 void init_uart(void);
 

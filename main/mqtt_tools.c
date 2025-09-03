@@ -98,6 +98,7 @@ static void mqtt_handle_connected_state(void)
         if (send_data != NULL)
         {
             mqtt_publish(send_data);
+            ESP_LOGI(TAG, "发送数据: %s", send_data);
             free(send_data);
         }
         else
@@ -154,6 +155,8 @@ static void mqtt_handle_disconnected_state(void)
  */
 void mqtt_send_task(void *pvParameters)
 {
+    vTaskDelay(5000 / portTICK_PERIOD_MS); // 等待传感器初始化完成
+    ESP_LOGI(TAG, "MQTT发送数据任务启动");
     while (true)
     {
         ESP_LOGW(TAG, "mqtt_connect_flag = %d", mqtt_connect_flag);
@@ -163,6 +166,10 @@ void mqtt_send_task(void *pvParameters)
         }
         else
         {
+            char at_cmd[80] = {0};
+            sniprintf(at_cmd, sizeof(at_cmd), "AT+MQTTCONN=0,\"mqtt.jxwserver.work\",1883,\"Feed-4G-%02d\",\"\",\"\"",
+                      rand() % 100);
+            send_4g(at_cmd);
             mqtt_handle_disconnected_state();
         }
         vTaskDelay(2000 / portTICK_PERIOD_MS);

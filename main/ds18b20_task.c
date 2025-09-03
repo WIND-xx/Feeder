@@ -7,6 +7,7 @@ const char *TAG = "ds18b20_task";
 
 float                   water_temperature = 0;
 ds18b20_device_handle_t ds18b20s[EXAMPLE_ONEWIRE_MAX_DS18B20];
+int                     ds18b20_device_num = 0;
 
 void ds18b20_driver_init(void)
 {
@@ -20,7 +21,6 @@ void ds18b20_driver_init(void)
     };
     ESP_ERROR_CHECK(onewire_new_bus_rmt(&bus_config, &rmt_config, &bus));
 
-    int                          ds18b20_device_num = 0;
     onewire_device_iter_handle_t iter = NULL;
     onewire_device_t             next_onewire_device;
     esp_err_t                    search_result = ESP_OK;
@@ -55,6 +55,10 @@ void ds18b20_measure_task(void *p)
 {
     for (;;)
     {
+        if (ds18b20_device_num == 0)
+        {
+            vTaskDelete(NULL);
+        }
         ESP_ERROR_CHECK(ds18b20_trigger_temperature_conversion(ds18b20s[0]));
         ESP_ERROR_CHECK(ds18b20_get_temperature(ds18b20s[0], &water_temperature));
         ESP_LOGI(TAG, "water_temperature: %.2fC", water_temperature);

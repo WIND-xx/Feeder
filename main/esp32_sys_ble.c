@@ -328,8 +328,8 @@ static void blehr_advertise(void)
     // 3. 设置广播名（格式：EV_FD_+WiFi STA MAC地址，确保唯一性）
     uint8_t mac[6];
     esp_read_mac(mac, ESP_MAC_WIFI_STA); // 读取WiFi STA的MAC地址（固定不变）
-    snprintf(device_name, sizeof(device_name), "EV_FD_%02X%02X%02X%02X%02X%02X", mac[5], mac[4], mac[3], mac[2], mac[1],
-             mac[0]); // MAC地址字节顺序调整（大端显示）
+    snprintf(device_name, sizeof(device_name), "EV_FD_%02X%02X%02X%02X%02X%02X", mac[0], mac[1], mac[2], mac[3], mac[4],
+             mac[5]);
     fields.name = (uint8_t *)device_name;
     fields.name_len = strlen(device_name);
     fields.name_is_complete = 1; // 完整设备名（非缩写）
