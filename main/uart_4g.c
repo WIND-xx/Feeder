@@ -10,7 +10,7 @@
 // 设置接收方接收的连续和相同字符的数目，它定义了一个UART模式
 #define PATTERN_CHR_NUM  (3)
 #define BUF_SIZE         (1024)
-#define INIT_4G_DELAY_MS (15000)
+#define INIT_4G_DELAY_MS (20000)
 static const char   *TAG = "UART_4G";
 static QueueHandle_t uart1_queue;
 static uint8_t       compare_private_temp[64] = {0};
@@ -132,6 +132,7 @@ void parse_uart_data(char *data, uint8_t length)
         ESP_LOGI(TAG, "4G-MQTT推送参数正确!!!");
         mqtt_pub_flag = 1;
     }
+
     if (strstr(data, "+MQSUB=\"1\",\"2\",\"4\",\"jxw/v1/d0/FD_") != NULL)
     {
         ESP_LOGI(TAG, "4G-MQTT订阅参数正确!!!");

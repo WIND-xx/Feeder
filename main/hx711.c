@@ -32,7 +32,7 @@ static hx711_gain gain_config = eGAIN_64;
 static uint32_t   hx711_std_value = 0;
 static float      calibration_factor = 0;
 static int32_t    raw_diff_value = 0;
-float             weight_data = 0; // 单位：克
+uint16_t          weight_data = 0; // 单位：克
 
 /**
  * @brief 微秒级延迟函数

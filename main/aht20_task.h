@@ -4,8 +4,8 @@
 #include "aht20.h"
 typedef struct aht20_data
 {
-    float temperature;
-    float humidity;
+    char humidity[10];
+    char temperature[10];
 } aht20_data_t;
 extern QueueHandle_t aht20_queue; // aht20队列
 

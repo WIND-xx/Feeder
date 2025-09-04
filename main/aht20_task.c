@@ -34,13 +34,12 @@ void aht20_measure_task(void *arg)
     TEST_ASSERT_NOT_NULL_MESSAGE(aht20, "AHT20 create returned NULL");
     while (1)
     {
-        aht20_read_temperature_humidity(aht20, &temperature_raw, &aht20_data.temperature, &humidity_raw,
-                                        &aht20_data.humidity);
-        // 处理数据，温度保留2位小数，湿度保留整数
-        aht20_data.temperature = (int)(aht20_data.temperature * 100.0f) / 100.0f;
-        aht20_data.humidity = (int)(aht20_data.humidity);
-        ESP_LOGI(TAG, "%-20s: %2.0f %%", "humidity is", aht20_data.humidity);
-        ESP_LOGI(TAG, "%-20s: %2.2f degC", "temperature is", aht20_data.temperature);
+        float temperature, humidity;
+        aht20_read_temperature_humidity(aht20, &temperature_raw, &temperature, &humidity_raw, &humidity);
+        sprintf(aht20_data.humidity, "%2.0f", humidity);
+        sprintf(aht20_data.temperature, "%2.2f", temperature);
+        ESP_LOGI(TAG, "%-20s: %s%%", "humidity is", aht20_data.humidity);
+        ESP_LOGI(TAG, "%-20s: %s°C", "temperature is", aht20_data.temperature);
         xQueueSend(aht20_queue, &aht20_data, 0);
         vTaskDelay(pdMS_TO_TICKS(2000));
     }

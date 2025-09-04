@@ -90,15 +90,14 @@ static void mqtt_handle_connected_state(void)
         }
 
         cJSON_AddNumberToObject(send_rpc, "water_temp", water_temperature);
-        cJSON_AddNumberToObject(send_rpc, "inside_temp", aht20_data.temperature);
-        cJSON_AddNumberToObject(send_rpc, "inside_humi", aht20_data.humidity);
+        cJSON_AddStringToObject(send_rpc, "inside_temp", aht20_data.temperature);
+        cJSON_AddStringToObject(send_rpc, "inside_humi", aht20_data.humidity);
         cJSON_AddNumberToObject(send_rpc, "weight_g", weight_data);
 
         char *send_data = cJSON_PrintUnformatted(send_rpc);
         if (send_data != NULL)
         {
             mqtt_publish(send_data);
-            ESP_LOGI(TAG, "发送数据: %s", send_data);
             free(send_data);
         }
         else
