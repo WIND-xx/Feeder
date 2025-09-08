@@ -100,7 +100,7 @@
 
 /* ---------------------------- 引脚定义（按功能分组） ---------------------------- */
 // 电机控制引脚
-#define CONTROL_M1 GPIO_NUM_17 // PWM输出口
+#define CONTROL_M1 GPIO_NUM_17 // 投食电机开关引脚
 #define CONTROL_M2 GPIO_NUM_33 // 推杆电机开关引脚
 #define CONTROL_M3 GPIO_NUM_23 // PWM输出口
 

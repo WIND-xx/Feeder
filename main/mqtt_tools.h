@@ -32,6 +32,6 @@ void app_feed_timeout(uint16_t code);
 void replay_keyfeed(uint16_t code);
 void sub_topic(void);
 void pub_topic(void);
-int parse_data(char *data, int data_len);
+int  parse_data(char *data, int data_len);
 void mqtt_init(void);
 #endif /* __MQTT_TOOLS_H */

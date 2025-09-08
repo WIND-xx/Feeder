@@ -17,6 +17,7 @@ static uint8_t       compare_private_temp[64] = {0};
 static uint8_t       mqtt_para_flag = 0;
 char                 mqtt_para_init[64] = {0};
 ATResult_TypeDef     GM196_ATResult;
+uint32_t             mqtt_rand_data;
 // 添加互斥锁保护共享变量
 static SemaphoreHandle_t at_result_mutex = NULL;
 
@@ -294,6 +295,7 @@ static void uart_event_task(void *pvParameters)
 
 static void init_4g_task(void *pvParameters)
 {
+    mqtt_rand_data = esp_random();
     // 添加边界检查，防止缓冲区溢出
     int len = snprintf((char *)compare_private_temp, sizeof(compare_private_temp), "+MQTT=\"%s\",\"%s\",",
                        config_net_info.devicename, config_net_info.devicename);
@@ -303,7 +305,7 @@ static void init_4g_task(void *pvParameters)
     }
     ESP_LOGI(TAG, "检测MQTT参数是否以下开头:%s", compare_private_temp);
 
-    len = snprintf((char *)mqtt_para_init, sizeof(mqtt_para_init), "+MQTT=\"Feed-4G-%ld\",\"\",\"\"", esp_random());
+    len = snprintf((char *)mqtt_para_init, sizeof(mqtt_para_init), "+MQTT=\"Feed-4G-%ld\",\"\",\"\"", mqtt_rand_data);
     if (len >= sizeof(mqtt_para_init))
     {
         ESP_LOGW(TAG, "mqtt_para_init buffer may be truncated");

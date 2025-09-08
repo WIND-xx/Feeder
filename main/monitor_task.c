@@ -48,7 +48,6 @@ void ina226_monitor_task(void *arg)
     {
         ESP_LOGE(TAG, "I2C init failed");
         vTaskDelete(NULL);
-        return;
     }
 
     ina226_dev_t ina226;
@@ -56,14 +55,12 @@ void ina226_monitor_task(void *arg)
     {
         ESP_LOGE(TAG, "INA226 init failed");
         vTaskDelete(NULL);
-        return;
     }
 
     if (ina226_calibrate(&ina226, INA226_MAX_CURRENT) != ESP_OK)
     {
         ESP_LOGE(TAG, "INA226 calibration failed");
         vTaskDelete(NULL);
-        return;
     }
 
     ESP_LOGI(TAG, "INA226 ready");

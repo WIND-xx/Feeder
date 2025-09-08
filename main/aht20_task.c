@@ -48,5 +48,5 @@ void aht20_measure_task(void *arg)
 void aht20_init(void)
 {
     aht20_queue = xQueueCreate(2, sizeof(aht20_data_t));
-    xTaskCreate(aht20_measure_task, "aht20_measure_task", 3000, NULL, 5, &measure_task_handle);
+    xTaskCreate(aht20_measure_task, "aht20_measure_task", 4096, NULL, 5, &measure_task_handle);
 }

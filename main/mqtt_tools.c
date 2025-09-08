@@ -95,6 +95,7 @@ static void mqtt_handle_connected_state(void)
         cJSON_AddNumberToObject(send_rpc, "weight_g", weight_data);
 
         char *send_data = cJSON_PrintUnformatted(send_rpc);
+        cJSON_Delete(send_rpc); // 释放JSON对象，无论序列化是否成功都要释放
         if (send_data != NULL)
         {
             mqtt_publish(send_data);
@@ -104,8 +105,6 @@ static void mqtt_handle_connected_state(void)
         {
             ESP_LOGE(TAG, "JSON序列化失败");
         }
-
-        cJSON_Delete(send_rpc); // 释放JSON对象
     }
     else
     {
@@ -122,7 +121,6 @@ static void mqtt_handle_connected_state(void)
         vTaskDelay(MQTT_CLAIM_INTERVAL_MS / portTICK_PERIOD_MS);
     }
 }
-
 /**
  * @brief 处理MQTT断开连接状态的逻辑
  */
@@ -165,10 +163,6 @@ void mqtt_send_task(void *pvParameters)
         }
         else
         {
-            char at_cmd[80] = {0};
-            sniprintf(at_cmd, sizeof(at_cmd), "AT+MQTTCONN=0,\"mqtt.jxwserver.work\",1883,\"Feed-4G-%02d\",\"\",\"\"",
-                      rand() % 100);
-            send_4g(at_cmd);
             mqtt_handle_disconnected_state();
         }
         vTaskDelay(2000 / portTICK_PERIOD_MS);

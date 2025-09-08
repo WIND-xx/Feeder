@@ -63,7 +63,7 @@ void ds18b20_measure_task(void *p)
         }
         else
         {
-            ds18b20_driver_init();
+            ESP_LOGW(TAG, "No DS18B20 device found");
         }
         vTaskDelay(pdMS_TO_TICKS(2000));
     }
@@ -72,5 +72,5 @@ void ds18b20_measure_task(void *p)
 void ds18b20_init(void)
 {
     ds18b20_driver_init();
-    xTaskCreate(ds18b20_measure_task, "ds18b20_measure_task", 2048, NULL, 10, NULL);
+    xTaskCreate(ds18b20_measure_task, "ds18b20_measure_task", 4096, NULL, 10, NULL);
 }

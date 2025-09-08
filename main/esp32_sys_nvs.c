@@ -15,6 +15,7 @@
 #include "common.h"
 #include <string.h>
 #include <stdlib.h>
+#include "esp32_sys_nvs.h"
 
 /* Private typedef -----------------------------------------------------------*/
 // NVS命名空间宏定义（统一管理，便于修改）
@@ -167,22 +168,9 @@ void restart(void)
  * @note 1. 清除网络配置、HX711校准值、最大投食时间等所有NVS数据
  *       2. 发送AT指令重置4G模块参数
  */
-void factory_reset(void)
+void enter_mqtt_mode(void)
 {
     char mqtt_cmd[64] = {0};
-
-    // 1. 清空配置结构体
-    clean_struct();
-
-    // 2. 擦除所有NVS分区（网络配置、HX711、投食时间）
-    ESP_LOGI(TAG, "开始擦除所有NVS分区...");
-    esp_err_t err = nvs_flash_erase();
-    if (err != ESP_OK)
-    {
-        ESP_LOGE(TAG, "nvs_flash_erase失败: %s", esp_err_to_name(err));
-        return; // 擦除失败，不继续后续操作
-    }
-
     // 3. 重置4G模块（发送AT指令）
     ESP_LOGI(TAG, "重置4G模块参数...");
     send_4g_cmd_check(AT_CMD_FACTORY_RESET, 3, 3, AT_FACT_SET);
@@ -194,7 +182,21 @@ void factory_reset(void)
 
     // 设置MQTT服务器地址和端口
     send_4g_cmd_check(AT_CMD_MQTT_IP, 3, 3, AT_MQIP_INT);
+}
+void factory_reset(void)
+{
+    // 1. 清空配置结构体
+    clean_struct();
 
+    // 2. 擦除所有NVS分区（网络配置、HX711、投食时间）
+    ESP_LOGI(TAG, "开始擦除所有NVS分区...");
+    esp_err_t err = nvs_flash_erase();
+    if (err != ESP_OK)
+    {
+        ESP_LOGE(TAG, "nvs_flash_erase失败: %s", esp_err_to_name(err));
+        return; // 擦除失败，不继续后续操作
+    }
+    enter_mqtt_mode();
     ESP_LOGI(TAG, "ESP32-NVS已清空，4G模块已重置，即将重启...");
     restart(); // 重置完成后重启设备
 }

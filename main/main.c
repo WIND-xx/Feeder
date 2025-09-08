@@ -51,6 +51,7 @@ void app_main(void)
                 break;
             }
         }
+
         if (mqtt_private_flag)
         {
             printf("4G连接成功,开始初始化外设!!!\r\n");
@@ -66,6 +67,7 @@ void app_main(void)
     }
     else
     {
+        // enter_mqtt_mode();
         esp32_ble_init(); // 初始化蓝牙配网
         printf("-------已开启蓝牙,请先配网-------\r\n");
     }

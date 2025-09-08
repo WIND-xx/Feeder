@@ -63,7 +63,8 @@
     "mcpwm.h": "c",
     "pwm_tools.h": "c",
     "mcpwm_periph.h": "c",
-    "ledc.h": "c"
+    "ledc.h": "c",
+    "esp32_sys_ota.h": "c"
   },
   "idf.currentSetup": "/home/cc/esp/esp-idf5.5"
 }
