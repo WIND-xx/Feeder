@@ -38,10 +38,6 @@ void monitor_task(void *pvParameters)
     gpio_reset_pin(CONFIG_KEY);
     gpio_set_direction(CONFIG_KEY, GPIO_MODE_INPUT);
 
-    gpio_reset_pin(CONTROL_M2);
-    gpio_set_direction(CONTROL_M2, GPIO_MODE_OUTPUT);
-    gpio_set_level(CONTROL_M2, 0);
-
     gpio_reset_pin(NETING_LED);
     gpio_set_direction(NETING_LED, GPIO_MODE_OUTPUT);
     gpio_set_level(NETING_LED, 1);
@@ -69,34 +65,31 @@ void monitor_task(void *pvParameters)
 
             if (feed_time >= feed_max) // 限定最久投食时间60s,后期调整为可配置。
             {
+                bool success = set_moto(0);
+                bool should_restart = false;
+
                 if (moto_mode == KEY_MODE)
                 {
-                    if (set_moto(0))
+                    replay_keyfeed(0);
+                    if (!success)
                     {
-                        replay_keyfeed(0);
-                    }
-                    else
-                    {
-                        replay_keyfeed(0);
-                        vTaskDelay(500 / portTICK_PERIOD_MS);
-                        printf("超时关闭投食错误!!!\r\n");
-                        restart();
+                        should_restart = true;
                     }
                 }
                 else if (moto_mode == APP_MODE)
                 {
-                    if (set_moto(0))
+                    app_feed_timeout(0);
+                    if (!success)
                     {
-                        // replay_cloud("app_feed",200,feed_mqtt_id);
-                        app_feed_timeout(0);
+                        should_restart = true;
                     }
-                    else
-                    {
-                        app_feed_timeout(0);
-                        vTaskDelay(500 / portTICK_PERIOD_MS);
-                        printf("超时关闭投食错误!!!\r\n");
-                        restart();
-                    }
+                }
+
+                if (should_restart)
+                {
+                    vTaskDelay(500 / portTICK_PERIOD_MS);
+                    printf("超时关闭投食错误!!!\r\n");
+                    restart();
                 }
             }
         }
@@ -110,6 +103,7 @@ void monitor_task(void *pvParameters)
             delay_sg90++;
             if (delay_sg90 == 4)
             {
+                ESP_LOGI("MOTO CONTROL", "关闭投食电机1~~~");
                 close_dianji_1();
             }
 
@@ -129,19 +123,16 @@ void monitor_task(void *pvParameters)
         {
             gpio_set_level(NETING_LED, 0); // 网络灯亮
         }
+        else if ((mqtt_connect_flag == 1) && (mqtt_private_flag != 1))
+        {
+            gpio_set_level(NETING_LED, 0); // 网络灯亮
+            vTaskDelay(100 / portTICK_PERIOD_MS);
+            gpio_set_level(NETING_LED, 1); // 网络灯灭
+            vTaskDelay(100 / portTICK_PERIOD_MS);
+        }
         else
         {
-            if ((mqtt_connect_flag == 1) && (mqtt_private_flag != 1))
-            {
-                gpio_set_level(NETING_LED, 0); // 网络灯亮
-                vTaskDelay(100 / portTICK_PERIOD_MS);
-                gpio_set_level(NETING_LED, 1); // 网络灯灭
-                vTaskDelay(100 / portTICK_PERIOD_MS);
-            }
-            else
-            {
-                gpio_set_level(NETING_LED, 1); // 网络灯灭
-            }
+            gpio_set_level(NETING_LED, 1); // 网络灯灭
         }
     }
 }
@@ -164,10 +155,8 @@ void key_task(void *pvParameters)
             if (button > 10 && button < 1000) // 10秒及以内
             {
                 printf("短按 = %0.2f 秒!!!\r\n", button * 0.01);
-                // bool ret;
                 if (moto_status == LEISURE)
                 {
-
                     printf("开始按键投食!!! 速度:%0.2f %%\r\n", (6144.0 / 8192.0) * 100);
                     if (set_moto(3))
                     {
@@ -186,7 +175,7 @@ void key_task(void *pvParameters)
                     }
                 }
             }
-            if (button >= 1000) // 10秒及以上
+            else if (button >= 1000) // 10秒及以上
             {
                 printf("长按 = %0.2f 秒!!!\r\n", button * 0.01);
                 factory_reset();

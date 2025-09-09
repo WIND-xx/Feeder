@@ -35,7 +35,11 @@ void aht20_measure_task(void *arg)
     while (1)
     {
         float temperature, humidity;
-        aht20_read_temperature_humidity(aht20, &temperature_raw, &temperature, &humidity_raw, &humidity);
+        if (xSemaphoreTake(i2c_mutex, portMAX_DELAY) == pdTRUE)
+        {
+            aht20_read_temperature_humidity(aht20, &temperature_raw, &temperature, &humidity_raw, &humidity);
+            xSemaphoreGive(i2c_mutex);
+        }
         sprintf(aht20_data.humidity, "%2.0f", humidity);
         sprintf(aht20_data.temperature, "%2.2f", temperature);
         ESP_LOGI(TAG, "%-20s: %s%%", "humidity is", aht20_data.humidity);

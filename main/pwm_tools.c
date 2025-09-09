@@ -143,17 +143,18 @@ bool set_moto(uint32_t data)
     {
         sg90_plan_close = 0;
         sg90_angle(165);
+
         gpio_set_level(CONTROL_M1, 1);
         moto_status = RUNING;
         ESP_LOGI("MOTO CONTROL", "开启投食电机1~~~");
         return true;
     }
-    else if (data == 0) // 挡位为0，则关闭
+    else if (data == 0) // 挡位为0，则关闭PWM，电平置低
     {
-        gpio_set_level(CONTROL_M1, 0);
+        gpio_set_level(CONTROL_M2, 0);
         moto_status = LEISURE;
         sg90_plan_close = 1;
-        ESP_LOGI("MOTO CONTROL", "关闭投食电机1!!!");
+        ESP_LOGI("MOTO CONTROL", "关闭推杆电机2!!!");
         return true;
     }
     else
@@ -178,6 +179,10 @@ void pwm_init(void)
     gpio_reset_pin(CONTROL_M1);
     gpio_set_direction(CONTROL_M1, GPIO_MODE_INPUT_OUTPUT);
     gpio_set_level(CONTROL_M1, 0);
+
+    gpio_reset_pin(CONTROL_M2);
+    gpio_set_direction(CONTROL_M2, GPIO_MODE_OUTPUT);
+    gpio_set_level(CONTROL_M2, 0);
     sg90_init();
 #endif
 }
