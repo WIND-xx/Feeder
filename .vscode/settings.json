@@ -1,70 +1,12 @@
 {
   "C_Cpp.intelliSenseEngine": "default",
-  "idf.espIdfPath": "/home/cc/esp/v5.5/esp-idf",
-  "idf.pythonInstallPath": "d:\\PATH\\ESPIDF5.5\\TOOLS\\tools\\idf-python\\3.11.2\\python.exe",
-  "idf.openOcdConfigs": [
-    "board/esp32-wrover-kit-3.3v.cfg"
-  ],
-  "idf.port": "/dev/ttyUSB0",
-  "idf.toolsPath": "/home/cc/esp/v5.5/esp-idf/tools",
-  "idf.customExtraVars": {
-    "IDF_TARGET": "esp32"
-  },
-  "clangd.path": "/home/cc/esp/esp-idf5.5/tools/tools/esp-clang/esp-19.1.2_20250312/esp-clang/bin/clangd",
+  "clangd.path": "/home/cc/esp/v5.5/esp-idf/tools/tools/esp-clang/esp-19.1.2_20250312/esp-clang/bin/clangd",
   "clangd.arguments": [
     "--background-index",
-    "--query-driver=/home/cc/esp/esp-idf5.5/tools/tools/xtensa-esp-elf/esp-14.2.0_20241119/xtensa-esp-elf/bin/xtensa-esp32-elf-gcc",
-    "--compile-commands-dir=${workspaceFolder}/build"
+    "--query-driver=/home/cc/esp/v5.5/esp-idf/tools/tools/xtensa-esp-elf/esp-14.2.0_20250730/xtensa-esp-elf/bin/xtensa-esp32-elf-gcc",
+    "--compile-commands-dir=/home/cc/Documents/esp-project/feeder-espidf5.5/build"
   ],
-  "idf.flashBaudRate": "921600",
-  "idf.flashType": "UART",
   "files.associations": {
-    "ina226.h": "c",
-    "monitor_task.h": "c",
-    "common.h": "c",
-    "stdint.h": "c",
-    "i2c_master.h": "c",
-    "nimble_port_freertos.h": "c",
-    "aht20_task.h": "c",
-    "aht20.h": "c",
-    "i2c_bus.h": "c",
-    "esp_idf_version.h": "c",
-    "queue": "c",
-    "format": "c",
-    "cstddef": "c",
-    "fstream": "c",
-    "functional": "c",
-    "*.inc": "c",
-    "random": "c",
-    "regex": "c",
-    "type_traits": "c",
-    "cmath": "c",
-    "variant": "c",
-    "chrono": "c",
-    "bitset": "c",
-    "algorithm": "c",
-    "onewire_bus.h": "c",
-    "task.h": "c",
-    "freertos.h": "c",
-    "ds18b20_task.h": "c",
-    "limits": "c",
-    "tuple": "c",
-    "string_view": "c",
-    "i2c.h": "c",
-    "esp_flash.h": "c",
-    "esp_eth_mac.h": "c",
-    "esp_eth_phy.h": "c",
-    "esp_wifi.h": "c",
-    "nimble_port.h": "c",
-    "ble_hs.h": "c",
-    "ble.h": "c",
-    "ble_att.h": "c",
-    "esp_nimble_hci.h": "c",
-    "mcpwm.h": "c",
-    "pwm_tools.h": "c",
-    "mcpwm_periph.h": "c",
-    "ledc.h": "c",
-    "esp32_sys_ota.h": "c"
-  },
-  "idf.currentSetup": "/home/cc/esp/esp-idf5.5"
+    "common.h": "c"
+  }
 }

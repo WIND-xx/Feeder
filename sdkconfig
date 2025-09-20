@@ -725,6 +725,13 @@ CONFIG_BTDM_CTRL_HLI=y
 # Common Options
 #
 CONFIG_BT_ALARM_MAX_NUM=50
+
+#
+# BLE Log
+#
+# CONFIG_BLE_LOG_ENABLED is not set
+# end of BLE Log
+
 # CONFIG_BT_BLE_LOG_SPI_OUT_ENABLED is not set
 # CONFIG_BT_BLE_LOG_UHCI_OUT_ENABLED is not set
 # end of Common Options
@@ -1004,6 +1011,7 @@ CONFIG_SPI_SLAVE_ISR_IN_IRAM=y
 # ESP-Driver:TWAI Configurations
 #
 # CONFIG_TWAI_ISR_IN_IRAM is not set
+# CONFIG_TWAI_IO_FUNC_IN_IRAM is not set
 # CONFIG_TWAI_ISR_CACHE_SAFE is not set
 # CONFIG_TWAI_ENABLE_DEBUG_LOG is not set
 # end of ESP-Driver:TWAI Configurations
@@ -2049,6 +2057,8 @@ CONFIG_LIBC_TIME_SYSCALL_USE_RTC_HRT=y
 #
 # CONFIG_OPENTHREAD_SPINEL_ONLY is not set
 # end of OpenThread Spinel
+
+# CONFIG_OPENTHREAD_DEBUG is not set
 # end of OpenThread
 
 #
