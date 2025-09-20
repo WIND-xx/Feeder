@@ -22,10 +22,10 @@ typedef enum HX711_GAIN
 // #define CLOCK_DELAY_US 20
 extern uint16_t weight_data; // 单位克
 // 返回值为读取的AD原始值。
-unsigned long hx711_read(void);       // 读取一次hx711值
-uint32_t      filter_read(int times); // 中值滤波 丢掉前两个和最后两个数据。times
-void          change_hx711_std(void); // 去皮、归零
-void          calibration_hx711(int data);
+uint32_t hx711_read(void);       // 读取一次hx711值
+uint32_t filter_read(int times); // 中值滤波 丢掉前两个和最后两个数据。times
+void     change_hx711_std(void); // 去皮、归零
+void     calibration_hx711(int data);
 // 初始化HX711 增益:128或64通道A;通道B的增益系数只有32
 void hx711_init(void);
 

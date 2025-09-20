@@ -1,2 +1,14 @@
+# .clangd —— 项目根目录
 CompileFlags:
-    Remove: [-f*, -m*]
+  Remove: [
+    "-fno-shrink-wrap",
+    "-fstrict-volatile-bitfields",
+    "-fno-tree-switch-conversion"
+  ]
+
+Diagnostics:
+  Suppress: [
+    "-Wunused-includes",
+    "misc-include-cleaner",
+    "pp_including_mainfile_in_preamble"
+  ]

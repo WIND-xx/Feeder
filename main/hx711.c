@@ -5,9 +5,7 @@
  * @date 2023-12-01
  */
 
-#include "common.h"
-#include <math.h>
-#include <stdlib.h>
+#include "hx711.h"
 
 // 日志标签
 static const char *TAG = "HX711";

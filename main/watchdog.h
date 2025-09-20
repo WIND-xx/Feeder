@@ -10,6 +10,7 @@
  */
 #ifndef __WATCHDOG_H
 #define __WATCHDOG_H
+#include "stdint.h"
 extern uint16_t feed_max; // 限定最长投食时间
 void            watchdog_monitor(void);
 void            key_init(void);

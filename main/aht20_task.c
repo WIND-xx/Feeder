@@ -34,7 +34,8 @@ void aht20_measure_task(void *arg)
     TEST_ASSERT_NOT_NULL_MESSAGE(aht20, "AHT20 create returned NULL");
     while (1)
     {
-        float temperature, humidity;
+        float temperature=0, humidity=0;
+
         if (xSemaphoreTake(i2c_mutex, portMAX_DELAY) == pdTRUE)
         {
             aht20_read_temperature_humidity(aht20, &temperature_raw, &temperature, &humidity_raw, &humidity);

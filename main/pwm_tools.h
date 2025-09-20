@@ -10,7 +10,7 @@
  */
 #ifndef __PWM_H
 #define __PWM_H
-
+#include "common.h"
 void close_dianji_1(void);
 bool set_moto(uint32_t data);
 int  get_moto(void);

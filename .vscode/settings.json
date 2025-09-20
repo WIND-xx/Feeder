@@ -1,12 +1,12 @@
 {
   "C_Cpp.intelliSenseEngine": "default",
-  "idf.espIdfPath": "/home/cc/esp/esp-idf5.5",
-  "idf.pythonInstallPath": "/usr/bin/python3",
+  "idf.espIdfPath": "/home/cc/esp/v5.5/esp-idf",
+  "idf.pythonInstallPath": "/usr/bin/python",
   "idf.openOcdConfigs": [
     "board/esp32-wrover-kit-3.3v.cfg"
   ],
   "idf.port": "/dev/ttyUSB0",
-  "idf.toolsPath": "/home/cc/esp/esp-idf5.5/tools",
+  "idf.toolsPath": "/home/cc/esp/v5.5/esp-idf/tools",
   "idf.customExtraVars": {
     "IDF_TARGET": "esp32"
   },

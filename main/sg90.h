@@ -10,6 +10,8 @@
  */
 #ifndef __SG90_H
 #define __SG90_H
+#include "stdbool.h"
+#include "stdint.h"
 extern uint8_t sg90_plan_close;
 void           sg90_init(void);
 bool           sg90_angle(uint8_t angle);
