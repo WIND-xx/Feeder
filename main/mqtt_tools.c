@@ -1,492 +1,456 @@
 /**
  * @file mqtt_tools.c
  * @author LiuYang (new0youth@qq.com)
- * @brief MQTT通信工具模块，负责设备与云端的MQTT消息交互
- * @version 1.1
- * @date 2023-03-13
+ * @brief MQTT通信工具模块实现
+ * @version 1.2
+ * @date 2025-10-20
  *
- * @copyright Copyright (c) 2023
- *
+ * @copyright Copyright (c) 2025
  */
 
-/* Private includes ----------------------------------------------------------*/
+#include "mqtt_tools.h"
+#include "cJSON.h"
 #include "common.h"
+#include "driver/gpio.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
-/* Private typedef -----------------------------------------------------------*/
-/* Private define ------------------------------------------------------------*/
-// MQTT配置参数
-#define MQTT_TASK_STACK_SIZE     4096
-#define MQTT_TASK_PRIORITY       6
-#define MQTT_CLAIM_INTERVAL_MS   5000   // 申领间隔时间(ms)
-#define MQTT_MAX_CLAIM_ATTEMPTS  5      // 最大申领次数
-#define MQTT_RESTART_DELAY_COUNT 24 * 5 // 重启延迟计数(每计数单位2秒)
-#define MQTT_LED_BLINK_INTERVAL  250    // LED闪烁间隔(ms)
-#define MQTT_LED_BLINK_TIMES     6      // 每次循环闪烁次数
-#define MQTT_TOPIC_MAX_LEN       68     // 主题最大长度
-#define MQTT_MSG_MAX_LEN         64     // 消息最大长度
+/* ------------------ 配置宏 ------------------ */
 
-/* Private macro -------------------------------------------------------------*/
-// 外部可见的状态标志
-uint8_t mqtt_connect_flag = 0; // MQTT连接状态(不区分认证状态)
-uint8_t mqtt_private_flag = 0; // 4G连接到私有MQTT的状态
-uint8_t mqtt_sub_flag = 0;     // MQTT订阅设置状态
-uint8_t mqtt_pub_flag = 0;     // MQTT推送设置状态
+#define MQTT_TASK_STACK_SIZE     (4096)
+#define MQTT_TASK_PRIORITY       (6)
+#define MQTT_CLAIM_INTERVAL_MS   (5000)
+#define MQTT_MAX_CLAIM_ATTEMPTS  (5)
+#define MQTT_RESTART_DELAY_COUNT (24 * 5) // 24 * 5 * 2s = 4分钟
+#define MQTT_LED_BLINK_INTERVAL  (250)
+#define MQTT_LED_BLINK_TIMES     (6)
+#define MQTT_TOPIC_MAX_LEN       (80)  // 留足余量
+#define MQTT_MSG_MAX_LEN         (128) // JSON 可能较长
 
-/****************************MQTT通信变量**************************************/
+/* ------------------ 全局变量 ------------------ */
+
+// 外部可见状态标志
+uint8_t mqtt_connect_flag = 0;
+uint8_t mqtt_private_flag = 0;
+uint8_t mqtt_sub_flag = 0;
+uint8_t mqtt_pub_flag = 0;
+
+uint32_t feed_mqtt_id = 0;
+
 static const char *TAG = "MQTT_PRIVATE";
-uint32_t           feed_mqtt_id = 0; // 投食消息ID
 
-/* Private function prototypes -----------------------------------------------*/
-static void mqtt_handle_connected_state(void);
-static void mqtt_handle_disconnected_state(void);
+/* ------------------ 前向声明 ------------------ */
 
-/* Private user code ---------------------------------------------------------*/
-/*********************************************设备通信相关函数*********************************************/
+static void mqtt_init_task(void *pvParameters);
+static void mqtt_send_task(void *pvParameters);
+static void mqtt_disconnect_task(void *pvParameters);
 
-/**
- * @brief MQTT消息发布函数
- * @param send_data 要发送的数据字符串，NULL将被忽略
- */
-void mqtt_publish(char *send_data)
+/* ------------------ 工具函数 ------------------ */
+
+void mqtt_publish(const char *send_data)
 {
     if (!mqtt_private_flag)
     {
-        ESP_LOGW(TAG, "数据发送失败: MQTT未连接");
+        ESP_LOGW(TAG, "MQTT未连接私有服务器，消息丢弃");
         return;
     }
-
     if (send_data == NULL)
     {
-        ESP_LOGE(TAG, "发送数据为空，取消发布");
+        ESP_LOGE(TAG, "尝试发布空消息");
+        return;
+    }
+    send_4g((char *)send_data); // send_4g 接受 char*，此处强转（因接口历史原因）
+}
+
+void replay_cloud(const char *action, uint16_t code, long msg_id)
+{
+    if (!action)
+    {
+        ESP_LOGE(TAG, "replay_cloud: action is NULL");
         return;
     }
 
-    send_4g(send_data);
-}
-
-/**
- * @brief 处理MQTT已连接状态的逻辑
- */
-static void mqtt_handle_connected_state(void)
-{
-    static uint16_t claim_attempts = 0;
-
-    if (mqtt_private_flag)
+    char temp[MQTT_MSG_MAX_LEN];
+    int  len =
+        snprintf(temp, sizeof(temp), "{\"method\":\"%s\",\"status\":%d,\"msg_id\":%ld}\r\n", action, code, msg_id);
+    if (len < 0 || len >= (int)sizeof(temp))
     {
-        claim_attempts = 0;            // 重置申领计数器
-        gpio_set_level(NETING_LED, 0); // 私有MQTT连接成功，LED长亮
-
-        // 接收传感器数据
-        aht20_data_t aht20_data;
-        xQueueReceive(aht20_queue, &aht20_data, 0);
-
-        // 构建JSON消息
-        cJSON *send_rpc = cJSON_CreateObject();
-        if (send_rpc == NULL)
-        {
-            ESP_LOGE(TAG, "创建JSON对象失败");
-            return;
-        }
-
-        cJSON_AddNumberToObject(send_rpc, "water_temp", water_temperature);
-        cJSON_AddStringToObject(send_rpc, "inside_temp", aht20_data.temperature);
-        cJSON_AddStringToObject(send_rpc, "inside_humi", aht20_data.humidity);
-        cJSON_AddNumberToObject(send_rpc, "weight_g", weight_data);
-
-        char *send_data = cJSON_PrintUnformatted(send_rpc);
-        cJSON_Delete(send_rpc); // 释放JSON对象，无论序列化是否成功都要释放
-        if (send_data != NULL)
-        {
-            mqtt_publish(send_data);
-            free(send_data);
-        }
-        else
-        {
-            ESP_LOGE(TAG, "JSON序列化失败");
-        }
-    }
-    else
-    {
-        // 未连接私有MQTT，执行申领操作
-        claim_attempts++;
-        send_4g("{\"method\":\"init\"}");
-        ESP_LOGI(TAG, "申领第%d次，请稍后...", claim_attempts);
-
-        if (claim_attempts >= MQTT_MAX_CLAIM_ATTEMPTS)
-        {
-            ESP_LOGE(TAG, "申领%d次失败，即将自动重启", claim_attempts);
-            restart();
-        }
-        vTaskDelay(MQTT_CLAIM_INTERVAL_MS / portTICK_PERIOD_MS);
-    }
-}
-/**
- * @brief 处理MQTT断开连接状态的逻辑
- */
-static void mqtt_handle_disconnected_state(void)
-{
-    static uint16_t disconnect_count = 0;
-
-    // LED闪烁指示未连接状态
-    for (uint8_t i = 0; i < MQTT_LED_BLINK_TIMES; i++)
-    {
-        gpio_set_level(NETING_LED, 0);
-        vTaskDelay(MQTT_LED_BLINK_INTERVAL / portTICK_PERIOD_MS);
-        gpio_set_level(NETING_LED, 1);
-        vTaskDelay(MQTT_LED_BLINK_INTERVAL / portTICK_PERIOD_MS);
-    }
-
-    // 超过指定时间未连接则重启
-    if (++disconnect_count >= MQTT_RESTART_DELAY_COUNT)
-    {
-        disconnect_count = 0;
-        ESP_LOGE(TAG, "MQTT断开连接超过10分钟，触发重启");
-        restart();
-    }
-}
-
-/**
- * @brief 定时发送传感器数据的任务
- * @param pvParameters 任务参数(未使用)
- */
-void mqtt_send_task(void *pvParameters)
-{
-    vTaskDelay(5000 / portTICK_PERIOD_MS); // 等待传感器初始化完成
-    ESP_LOGI(TAG, "MQTT发送数据任务启动");
-    while (true)
-    {
-        ESP_LOGW(TAG, "mqtt_connect_flag = %d", mqtt_connect_flag);
-        if (mqtt_connect_flag)
-        {
-            mqtt_handle_connected_state();
-        }
-        else
-        {
-            mqtt_handle_disconnected_state();
-        }
-        vTaskDelay(2000 / portTICK_PERIOD_MS);
-    }
-}
-
-/**
- * @brief 应答云服务请求
- * @param action 对应的方法名
- * @param code 状态码(200:成功, 400:失败)
- * @param msg_id 消息ID
- */
-void replay_cloud(char *action, uint16_t code, long msg_id)
-{
-    if (action == NULL)
-    {
-        ESP_LOGE(TAG, "应答动作名为空");
+        ESP_LOGE(TAG, "replay_cloud: message too long");
         return;
     }
-
-    char temp[MQTT_MSG_MAX_LEN] = {0};
-    // 使用snprintf防止缓冲区溢出
-    int ret = snprintf(temp, sizeof(temp), "{\"method\":\"%s\",\"status\":%d,\"msg_id\":%ld}", action, code, msg_id);
-
-    if (ret < 0 || ret >= sizeof(temp))
-    {
-        ESP_LOGE(TAG, "应答消息构建失败，可能超出缓冲区大小");
-        return;
-    }
-
     mqtt_publish(temp);
 }
 
-/**
- * @brief 投食超时应答
- * @param code 投食速度(0:关闭投食, 非0:开始投食)
- */
-void app_feed_timeout(uint16_t code)
+void app_feed_timeout(uint16_t speed)
 {
-    char temp[MQTT_MSG_MAX_LEN] = {0};
-    int  ret;
-
-    if (code != 0)
+    char temp[MQTT_MSG_MAX_LEN];
+    int  len;
+    if (speed != 0)
     {
-        // 开始投食
-        ret = snprintf(temp, sizeof(temp), "{\"method\":\"app_feed\",\"speed\":%d}", code);
+        len = snprintf(temp, sizeof(temp), "{\"method\":\"app_feed\",\"speed\":%d}\r\n", speed);
     }
     else
     {
-        // 关闭投食
-        ret = snprintf(temp, sizeof(temp), "{\"method\":\"app_feed\",\"speed\":%d,\"msg_id\":%" PRIu32 "}", code,
+        len = snprintf(temp, sizeof(temp), "{\"method\":\"app_feed\",\"speed\":%d,\"msg_id\":%" PRIu32 "}\r\n", speed,
                        feed_mqtt_id);
     }
-
-    if (ret < 0 || ret >= sizeof(temp))
+    if (len > 0 && len < (int)sizeof(temp))
     {
-        ESP_LOGE(TAG, "投食超时应答消息构建失败");
-        return;
-    }
-
-    mqtt_publish(temp);
-}
-
-/**
- * @brief 按键投食应答
- * @param code 投食速度(0:关闭投食, 非0:开始投食)
- */
-void replay_keyfeed(uint16_t code)
-{
-    char temp[MQTT_MSG_MAX_LEN] = {0};
-    int  ret;
-
-    if (code != 0)
-    {
-        // 开始按键投食
-        ret = snprintf(temp, sizeof(temp), "{\"method\":\"key_feed\",\"speed\":%d}", code);
+        mqtt_publish(temp);
     }
     else
     {
-        // 关闭按键投食
-        ret = snprintf(temp, sizeof(temp), "{\"method\":\"key_feed\",\"speed\":%d,\"msg_id\":%" PRIu32 "}", code,
-                       feed_mqtt_id);
+        ESP_LOGE(TAG, "app_feed_timeout: message build failed");
     }
-
-    if (ret < 0 || ret >= sizeof(temp))
-    {
-        ESP_LOGE(TAG, "按键投食应答消息构建失败");
-        return;
-    }
-
-    mqtt_publish(temp);
 }
 
-/**
- * @brief 订阅MQTT主题
- */
+void replay_keyfeed(uint16_t speed)
+{
+    char temp[MQTT_MSG_MAX_LEN];
+    int  len;
+    if (speed != 0)
+    {
+        len = snprintf(temp, sizeof(temp), "{\"method\":\"key_feed\",\"speed\":%d}\r\n", speed);
+    }
+    else
+    {
+        len = snprintf(temp, sizeof(temp), "{\"method\":\"key_feed\",\"speed\":%d,\"msg_id\":%" PRIu32 "}\r\n", speed,
+                       feed_mqtt_id);
+    }
+    if (len > 0 && len < (int)sizeof(temp))
+    {
+        mqtt_publish(temp);
+    }
+    else
+    {
+        ESP_LOGE(TAG, "replay_keyfeed: message build failed");
+    }
+}
+
 void sub_topic(void)
 {
-    char sub_data_topic[MQTT_TOPIC_MAX_LEN] = {0};
-
-    int ret = snprintf(sub_data_topic, sizeof(sub_data_topic),
-                       "AT+MQSUB=\"1\",\"2\",\"4\",\"jxw/v1/d0/%s/data_down\"\r\n", config_net_info.devicename);
-
-    if (ret < 0 || ret >= sizeof(sub_data_topic))
+    char cmd[MQTT_TOPIC_MAX_LEN];
+    int  len = snprintf(cmd, sizeof(cmd), "AT+MQSUB=\"1\",\"2\",\"4\",\"jxw/v1/d0/%s/data_down\"\r\n",
+                        config_net_info.devicename);
+    if (len > 0 && len < (int)sizeof(cmd))
     {
-        ESP_LOGE(TAG, "订阅主题构建失败");
-        return;
+        send_4g(cmd);
+        vTaskDelay(pdMS_TO_TICKS(200));
     }
-
-    send_4g(sub_data_topic);
-    vTaskDelay(200 / portTICK_PERIOD_MS);
+    else
+    {
+        ESP_LOGE(TAG, "sub_topic: command too long");
+    }
 }
 
-/**
- * @brief 设置MQTT推送主题
- */
 void pub_topic(void)
 {
-    char pub_data_topic[MQTT_TOPIC_MAX_LEN] = {0};
-
-    int ret = snprintf(pub_data_topic, sizeof(pub_data_topic),
-                       "AT+MQPUB=\"1\",\"2\",\"4\",\"jxw/v1/d0/%s/data_up\"\r\n", config_net_info.devicename);
-
-    if (ret < 0 || ret >= sizeof(pub_data_topic))
+    char cmd[MQTT_TOPIC_MAX_LEN];
+    int  len = snprintf(cmd, sizeof(cmd), "AT+MQPUB=\"1\",\"2\",\"4\",\"jxw/v1/d0/%s/data_up\"\r\n",
+                        config_net_info.devicename);
+    if (len > 0 && len < (int)sizeof(cmd))
     {
-        ESP_LOGE(TAG, "推送主题构建失败");
-        return;
+        send_4g(cmd);
+        vTaskDelay(pdMS_TO_TICKS(200));
     }
-
-    send_4g(pub_data_topic);
-    vTaskDelay(200 / portTICK_PERIOD_MS);
+    else
+    {
+        ESP_LOGE(TAG, "pub_topic: command too long");
+    }
 }
 
-/**
- * @brief 解析MQTT接收的数据，处理远程控制命令
- * @param data 接收到的数据
- * @param data_len 数据长度
- * @return 1:解析成功, 0:解析失败
- */
-int parse_data(char *data, int data_len)
+/* ------------------ JSON 解析 ------------------ */
+
+int parse_data(const char *data, int data_len)
 {
-    if (data == NULL || data_len <= 0)
+    if (!data || data_len <= 0)
     {
-        ESP_LOGE(TAG, "无效的输入数据");
+        ESP_LOGE(TAG, "parse_data: invalid input");
         return 0;
     }
 
-    cJSON *root = cJSON_Parse(data);
-    if (root == NULL)
+    cJSON *root = cJSON_ParseWithLength(data, data_len);
+    if (!root)
     {
-        const char *error_ptr = cJSON_GetErrorPtr();
-        if (error_ptr != NULL)
-        {
-            ESP_LOGE(TAG, "JSON解析错误: %s", error_ptr);
-        }
+        ESP_LOGE(TAG, "JSON parse failed: %s", cJSON_GetErrorPtr());
         return 0;
     }
 
-    // 获取消息ID
     uint32_t msg_id = 0;
     cJSON   *msg_id_item = cJSON_GetObjectItem(root, "msg_id");
-    if (msg_id_item != NULL && cJSON_IsNumber(msg_id_item))
+    if (msg_id_item && cJSON_IsNumber(msg_id_item))
     {
-        msg_id = msg_id_item->valueint;
+        msg_id = (uint32_t)msg_id_item->valueint;
     }
 
-    // 解析方法字段
     cJSON *method_item = cJSON_GetObjectItem(root, "method");
-    if (method_item != NULL && cJSON_IsString(method_item) && method_item->valuestring != NULL)
+    if (!method_item || !cJSON_IsString(method_item) || !method_item->valuestring)
     {
-        const char *method = method_item->valuestring;
+        cJSON_Delete(root);
+        return 0;
+    }
 
-        // 处理初始化方法
-        if (strstr(method, "init") != NULL)
+    const char *method = method_item->valuestring;
+
+    if (strcmp(method, "init") == 0)
+    {
+        cJSON *pwd = cJSON_GetObjectItem(root, "password");
+        if (pwd && cJSON_IsString(pwd) && pwd->valuestring)
         {
-            cJSON *password_item = cJSON_GetObjectItem(root, "password");
-            if (password_item != NULL && cJSON_IsString(password_item) && password_item->valuestring != NULL)
-            {
-                memset(config_net_info.devicepass, 0, sizeof(config_net_info.devicepass));
-                ESP_LOGI(TAG, "收到初始化密码: %s", password_item->valuestring);
-                strncpy(config_net_info.devicepass, password_item->valuestring, sizeof(config_net_info.devicepass) - 1);
-                replay_cloud("init", 200, msg_id);
-            }
-            else
-            {
-                replay_cloud("init", 400, msg_id);
-            }
-            ESP_LOGI(TAG, "网络配置写入nvs,准备重启");
+            strncpy(config_net_info.devicepass, pwd->valuestring, sizeof(config_net_info.devicepass) - 1);
+            config_net_info.devicepass[sizeof(config_net_info.devicepass) - 1] = '\0';
+            replay_cloud("init", 200, msg_id);
             net_to_nvs();
             restart();
         }
-        // 处理APP投食命令
-        else if (strstr(method, "app_feed") != NULL)
+        else
         {
-            feed_mqtt_id = msg_id;
-            cJSON *speed_item = cJSON_GetObjectItem(root, "speed");
-
-            if (speed_item != NULL && cJSON_IsNumber(speed_item))
+            replay_cloud("init", 400, msg_id);
+        }
+    }
+    else if (strcmp(method, "app_feed") == 0)
+    {
+        feed_mqtt_id = msg_id;
+        cJSON *speed_item = cJSON_GetObjectItem(root, "speed");
+        if (speed_item && cJSON_IsNumber(speed_item))
+        {
+            int speed = speed_item->valueint;
+            if (speed != 0)
             {
-                int speed = speed_item->valueint;
-                ESP_LOGI(TAG, "收到APP投食命令, 速度: %d", speed);
-
-                if (speed != 0)
+                moto_mode = APP_MODE;
+                if (set_moto(speed))
                 {
-                    moto_mode = APP_MODE;
-                    if (set_moto(speed))
-                    {
-                        feed_time = 0;
-                        replay_cloud("app_feed", 200, msg_id);
-                    }
-                    else
-                    {
-                        replay_cloud("app_feed", 400, msg_id);
-                    }
+                    feed_time = 0;
+                    replay_cloud("app_feed", 200, msg_id);
                 }
                 else
                 {
-                    moto_mode = NOT_MODE;
-                    if (set_moto(speed))
-                    {
-                        replay_cloud("app_feed", 200, msg_id);
-                    }
-                    else
-                    {
-                        replay_cloud("app_feed", 400, msg_id);
-                    }
+                    replay_cloud("app_feed", 400, msg_id);
                 }
             }
             else
             {
-                replay_cloud("app_feed", 400, msg_id);
-                ESP_LOGE(TAG, "app_feed命令格式错误");
+                moto_mode = NOT_MODE;
+                if (set_moto(0))
+                {
+                    replay_cloud("app_feed", 200, msg_id);
+                }
+                else
+                {
+                    replay_cloud("app_feed", 400, msg_id);
+                }
             }
         }
-        // 处理按键投食命令
-        else if (strstr(method, "key_feed") != NULL)
+        else
         {
-            feed_mqtt_id = msg_id;
-            ESP_LOGI(TAG, "收到按键投食命令, msg_id: %ld", msg_id);
+            replay_cloud("app_feed", 400, msg_id);
         }
-        // 处理重量清零命令
-        else if (strstr(method, "weight_zero") != NULL)
+    }
+    else if (strcmp(method, "key_feed") == 0)
+    {
+        feed_mqtt_id = msg_id;
+        ESP_LOGI(TAG, "Received key_feed command, msg_id: %ld", msg_id);
+        // 实际逻辑应在按键任务中处理，此处仅记录 ID
+    }
+    else if (strcmp(method, "weight_zero") == 0)
+    {
+        change_hx711_std();
+        replay_cloud("weight_zero", 200, msg_id);
+    }
+    else if (strcmp(method, "weight_calib") == 0)
+    {
+        cJSON *calib = cJSON_GetObjectItem(root, "calibration");
+        if (calib && cJSON_IsNumber(calib) && calib->valueint != 0)
         {
-            change_hx711_std();
-            replay_cloud("weight_zero", 200, msg_id);
-            ESP_LOGI(TAG, "执行重量清零操作");
+            calibration_hx711(calib->valueint);
+            replay_cloud("weight_calib", 200, msg_id);
         }
-        // 处理重量校准命令
-        else if (strstr(method, "weight_calib") != NULL)
+        else
         {
-            cJSON *calib_item = cJSON_GetObjectItem(root, "calibration");
-            if (calib_item != NULL && cJSON_IsNumber(calib_item) && calib_item->valueint != 0)
-            {
-                int calib_value = calib_item->valueint;
-                ESP_LOGI(TAG, "收到重量校准命令, 校准值: %d", calib_value);
-                calibration_hx711(calib_value);
-                replay_cloud("weight_calib", 200, msg_id);
-            }
-            else
-            {
-                replay_cloud("weight_calib", 400, msg_id);
-                ESP_LOGE(TAG, "weight_calib命令格式错误");
-            }
+            replay_cloud("weight_calib", 400, msg_id);
         }
-        // 处理最大投食时间设置命令
-        else if (strstr(method, "max_feed") != NULL)
+    }
+    else if (strcmp(method, "max_feed") == 0)
+    {
+        cJSON *dur = cJSON_GetObjectItem(root, "duration");
+        if (dur && cJSON_IsNumber(dur) && dur->valueint != 0)
         {
-            cJSON *duration_item = cJSON_GetObjectItem(root, "duration");
-            if (duration_item != NULL && cJSON_IsNumber(duration_item) && duration_item->valueint != 0)
-            {
-                int duration = duration_item->valueint;
-                ESP_LOGI(TAG, "收到最大投食时间命令, 持续时间: %d", duration);
-                feedmax_to_nvs(duration);
-                feed_max = duration;
-                replay_cloud("max_feed", 200, msg_id);
-            }
-            else
-            {
-                replay_cloud("max_feed", 400, msg_id);
-                ESP_LOGE(TAG, "max_feed命令格式错误");
-            }
+            feedmax_to_nvs(dur->valueint);
+            feed_max = dur->valueint;
+            replay_cloud("max_feed", 200, msg_id);
         }
-        // 处理恢复出厂设置命令
-        else if (strstr(method, "factory_reset") != NULL)
+        else
         {
-            replay_cloud("factory_reset", 200, msg_id);
-            ESP_LOGI(TAG, "执行恢复出厂设置");
-            factory_reset();
-            restart();
+            replay_cloud("max_feed", 400, msg_id);
         }
-        // 处理OTA升级命令
-        else if (strstr(method, "ota") != NULL)
+    }
+    else if (strcmp(method, "factory_reset") == 0)
+    {
+        replay_cloud("factory_reset", 200, msg_id);
+        factory_reset();
+        restart();
+    }
+    else if (strcmp(method, "ota") == 0)
+    {
+        cJSON *url = cJSON_GetObjectItem(root, "url");
+        if (url && cJSON_IsString(url) && url->valuestring)
         {
-            cJSON *url_item = cJSON_GetObjectItem(root, "url");
-            if (url_item != NULL && cJSON_IsString(url_item) && url_item->valuestring != NULL)
-            {
-                memset(ota_url, 0, sizeof(ota_url));
-                ESP_LOGI(TAG, "收到OTA命令, URL: %s", url_item->valuestring);
-                strncpy(ota_url, url_item->valuestring, sizeof(ota_url) - 1);
-                replay_cloud("ota", 200, msg_id);
-                esp32_ota();
-            }
-            else
-            {
-                replay_cloud("ota", 400, msg_id);
-                ESP_LOGE(TAG, "ota命令格式错误, URL不存在");
-            }
+            strncpy(ota_url, url->valuestring, sizeof(ota_url) - 1);
+            ota_url[sizeof(ota_url) - 1] = '\0';
+            replay_cloud("ota", 200, msg_id);
+            esp32_ota();
+        }
+        else
+        {
+            replay_cloud("ota", 400, msg_id);
         }
     }
 
-    cJSON_Delete(root); // 释放JSON对象，防止内存泄漏
+    cJSON_Delete(root);
     return 1;
 }
 
-/**
- * @brief MQTT事件和连接初始化
- */
-void mqtt_init(void)
-{
-    // 创建MQTT发送任务，用于处理传感器数据发送和网络状态检测
-    BaseType_t ret = xTaskCreate(mqtt_send_task, "mqtt_client", MQTT_TASK_STACK_SIZE, NULL, MQTT_TASK_PRIORITY, NULL);
+/* ------------------ 任务实现 ------------------ */
 
-    if (ret != pdPASS)
+static void mqtt_send_task(void *pvParameters)
+{
+    vTaskDelay(pdMS_TO_TICKS(5000)); // 等待传感器初始化
+    ESP_LOGI(TAG, "MQTT sensor data task started");
+
+    for (;;)
     {
-        ESP_LOGE(TAG, "MQTT任务创建失败");
+        aht20_data_t aht20_data;
+        if (xQueueReceive(aht20_queue, &aht20_data, 0) == pdTRUE)
+        {
+            cJSON *root = cJSON_CreateObject();
+            if (!root)
+            {
+                ESP_LOGE(TAG, "Failed to create JSON object");
+                vTaskDelay(pdMS_TO_TICKS(1000));
+                continue;
+            }
+
+            cJSON_AddNumberToObject(root, "water_temp", water_temperature);
+            cJSON_AddStringToObject(root, "inside_temp", aht20_data.temperature);
+            cJSON_AddStringToObject(root, "inside_humi", aht20_data.humidity);
+            cJSON_AddNumberToObject(root, "weight_g", weight_data);
+
+            char *json_str = cJSON_PrintUnformatted(root);
+            cJSON_Delete(root);
+
+            if (json_str)
+            {
+                size_t len = strlen(json_str);
+                if (len + 3 < MQTT_MSG_MAX_LEN)
+                { // +3 for "\r\n\0"
+                    char *msg = malloc(len + 3);
+                    if (msg)
+                    {
+                        strcpy(msg, json_str);
+                        strcat(msg, "\r\n");
+                        mqtt_publish(msg);
+                        free(msg);
+                    }
+                    free(json_str);
+                }
+                else
+                {
+                    ESP_LOGE(TAG, "Sensor data too long");
+                    free(json_str);
+                }
+            }
+        }
+        vTaskDelay(pdMS_TO_TICKS(1000));
     }
+}
+
+static void mqtt_disconnect_task(void *pvParameters)
+{
+    uint16_t disconnect_count = 0;
+    for (;;)
+    {
+        if (!mqtt_connect_flag)
+        {
+            disconnect_count++;
+            // LED 闪烁提示
+            for (uint8_t i = 0; i < MQTT_LED_BLINK_TIMES; i++)
+            {
+                gpio_set_level(NETING_LED, 0);
+                vTaskDelay(pdMS_TO_TICKS(MQTT_LED_BLINK_INTERVAL));
+                gpio_set_level(NETING_LED, 1);
+                vTaskDelay(pdMS_TO_TICKS(MQTT_LED_BLINK_INTERVAL));
+            }
+
+            if (disconnect_count >= MQTT_RESTART_DELAY_COUNT)
+            {
+                ESP_LOGE(TAG, "MQTT disconnected too long, restarting...");
+                restart();
+            }
+        }
+        else
+        {
+            disconnect_count = 0;
+        }
+        vTaskDelay(pdMS_TO_TICKS(5000));
+    }
+}
+
+static void mqtt_init_task(void *pvParameters)
+{
+    uint16_t claim_attempts = 0;
+    for (;;)
+    {
+        if (mqtt_private_flag)
+        {
+            gpio_set_level(NETING_LED, 0); // 常亮
+            sys_current_state = STATE_NORMAL_OPERATION;
+            xSemaphoreGive(g_state_switch_sem);
+            vTaskDelete(NULL);
+        }
+
+        if (strlen(config_net_info.devicepass) >= 6)
+        {
+            // 尝试连接私有 MQTT
+            printf_4g("AT+MQTT=\"%s\",\"%s\",\"%s\"\r\n", config_net_info.devicename, config_net_info.devicename,
+                      config_net_info.devicepass);
+            vTaskDelay(pdMS_TO_TICKS(1000));
+            send_4g("AT+MQTT?\r\n");
+            vTaskDelay(pdMS_TO_TICKS(1000));
+        }
+        else
+        {
+            // 申领设备
+            claim_attempts++;
+            send_4g("{\"method\":\"init\"}\r\n");
+            ESP_LOGI(TAG, "Claim attempt %u", claim_attempts);
+
+            if (claim_attempts >= MQTT_MAX_CLAIM_ATTEMPTS)
+            {
+                ESP_LOGE(TAG, "Claim failed after %d attempts, restarting", claim_attempts);
+                restart();
+            }
+            vTaskDelay(pdMS_TO_TICKS(MQTT_CLAIM_INTERVAL_MS));
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+}
+
+/* ------------------ 初始化入口 ------------------ */
+
+// 仅创建连接初始化任务（用于连接私有 MQTT）
+void mqtt_connect_private(void)
+{
+    xTaskCreate(mqtt_init_task, "mqtt_init", MQTT_TASK_STACK_SIZE, NULL, MQTT_TASK_PRIORITY, NULL);
+}
+
+// 仅创建数据发送和断连检测任务（需确保传感器已初始化！）
+void mqtt_start_data_tasks(void)
+{
+    xTaskCreate(mqtt_send_task, "mqtt_send", MQTT_TASK_STACK_SIZE, NULL, MQTT_TASK_PRIORITY - 1, NULL);
+    xTaskCreate(mqtt_disconnect_task, "mqtt_disconn", 2048, NULL, MQTT_TASK_PRIORITY - 2, NULL);
 }

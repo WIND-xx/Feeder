@@ -173,15 +173,15 @@ void enter_mqtt_mode(void)
     char mqtt_cmd[64] = {0};
     // 3. 重置4G模块（发送AT指令）
     ESP_LOGI(TAG, "重置4G模块参数...");
-    send_4g_cmd_check(AT_CMD_FACTORY_RESET, 3, 3, AT_FACT_SET);
-    send_4g_cmd_check(AT_CMD_DTU_TASK, 1, 3, AT_DTU_TASK);
+    at_4g_send_cmd_wait(AT_CMD_FACTORY_RESET, 3, 3, AT_FACT_SET);
+    at_4g_send_cmd_wait(AT_CMD_DTU_TASK, 1, 3, AT_DTU_TASK);
 
     // 生成随机MQTT客户端ID（10-99之间的随机数）
     snprintf(mqtt_cmd, sizeof(mqtt_cmd), "AT+MQTT=\"Feed-4G-%" PRIu32 "\",\"\",\"\"\r\n", (esp_random() % 90) + 10);
-    send_4g_cmd_check(mqtt_cmd, 2, 3, AT_MQTT_INT);
+    at_4g_send_cmd_wait(mqtt_cmd, 2, 3, AT_MQTT_INT);
 
     // 设置MQTT服务器地址和端口
-    send_4g_cmd_check(AT_CMD_MQTT_IP, 3, 3, AT_MQIP_INT);
+    at_4g_send_cmd_wait(AT_CMD_MQTT_IP, 3, 3, AT_MQIP_INT);
 }
 void factory_reset(void)
 {

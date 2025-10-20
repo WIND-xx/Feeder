@@ -620,7 +620,7 @@ void watching_ble(void *pvParameters)
                 vTaskDelay(2000 / portTICK_PERIOD_MS);                 // 延迟2秒，确保客户端准备就绪
                 ble_send(200, "ok", "开始配置设备（即将初始化MQTT）"); // 发送成功响应
                 ESP_LOGI(tag, "BLE配网指令处理完成，启动MQTT初始化");
-                mqtt_init(); // 调用MQTT初始化（进入配网后流程）
+                xSemaphoreGive(g_state_switch_sem); // 释放状态切换信号量
             }
             else if (ble_receive_flag == 1)
             {
@@ -697,6 +697,6 @@ void esp32_ble_init(void)
         nimble_port_deinit(); // 任务创建失败，释放NimBLE资源
         return;
     }
-
     ESP_LOGI(tag, "ESP32 BLE模块初始化完成");
+    printf("-------已开启蓝牙,请先配网-------\r\n");
 }

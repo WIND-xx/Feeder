@@ -90,6 +90,7 @@
 
 /* ---------------------------- 自定义模块头文件 ---------------------------- */
 #include "aht20_task.h"
+#include "at_4g.h"
 #include "ds18b20_task.h"
 #include "esp32_sys_ble.h"
 #include "esp32_sys_nvs.h"
@@ -134,6 +135,17 @@
 #define MAC2STR(a) (a)[0], (a)[1], (a)[2], (a)[3], (a)[4], (a)[5]
 
 /* ---------------------------- 枚举类型定义 ---------------------------- */
+// 定义系统状态枚举
+typedef enum
+{
+    STATE_INITIALIZATION,     // 初始化状态
+    STATE_4G_CONNECT_PUBLIC,  // 4G连接公有MQTT状态
+    STATE_BLE_PROVISIONING,   // 蓝牙配网状态
+    STATE_4G_CONNECT_PRIVATE, // 4G连接私有MQTT状态
+    STATE_NORMAL_OPERATION,   // 正常工作状态
+    STATE_ERROR_RECOVERY      // 错误恢复状态
+} system_state_t;
+
 /**
  * @brief 电机工作模式
  */
@@ -155,9 +167,11 @@ typedef enum
 } MotoStatus;
 
 /* ---------------------------- 外部变量声明 ---------------------------- */
-extern uint8_t           moto_mode;   // 电机工作模式
-extern uint8_t           moto_status; // 电机运行状态
-extern uint16_t          feed_time;   // 投食时间
-extern SemaphoreHandle_t i2c_mutex;   // I2C总线互斥信号量
+extern uint8_t           moto_mode;          // 电机工作模式
+extern uint8_t           moto_status;        // 电机运行状态
+extern uint16_t          feed_time;          // 投食时间
+extern SemaphoreHandle_t i2c_mutex;          // I2C总线互斥信号量
+extern system_state_t    sys_current_state;  // 系统当前状态
+extern SemaphoreHandle_t g_state_switch_sem; // 状态切换信号量
 
 #endif /* __COMMON_H */

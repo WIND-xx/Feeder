@@ -7,5 +7,6 @@
     "--compile-commands-dir=/home/cc/Documents/esp-project/feeder/build"
   ],
   "idf.port": "/dev/ttyUSB0",
-  "idf.flashType": "UART"
+  "idf.flashType": "UART",
+  "idf.currentSetup": "/home/cc/esp/v5.5.1/esp-idf"
 }

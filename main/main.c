@@ -1,81 +1,176 @@
 /**
  * @file main.c
- * @author LiuYang (new0youth@qq.com)
+ * @author ChenGaoxin (3180200199@qq.com)
  * @brief
- * @version 1.0
- * @date 2023-03-10
+ * @version 0.1
+ * @date 2025-10-20
  *
- * @copyright Copyright (c) 2023
+ * @copyright Copyright (c) 2025
  *
  */
-
-/* Private includes ----------------------------------------------------------*/
 #include "common.h"
+#include "driver/gpio.h"
+#include "esp32_sys_nvs.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/projdefs.h"
+#include "freertos/task.h"
+#include "mqtt_tools.h"
+#include "uart_4g.h"
 
-/* Private typedef -----------------------------------------------------------*/
-/* Private define ------------------------------------------------------------*/
-/* Private macro -------------------------------------------------------------*/
 static const char *TAG = "main_app";
-/* Private variables ---------------------------------------------------------*/
+
+// 全局状态变量
+system_state_t    sys_current_state = STATE_INITIALIZATION;
+SemaphoreHandle_t g_state_switch_sem = NULL;
+
+// 电机相关全局变量（根据 common.h 保留）
 uint8_t           moto_status = LEISURE;
 uint8_t           moto_mode = NOT_MODE;
-SemaphoreHandle_t i2c_mutex; // I2C互斥信号量
-/* Private function prototypes -----------------------------------------------*/
-/* Private user code ---------------------------------------------------------*/
+SemaphoreHandle_t i2c_mutex = NULL;
+
 /**
- * @brief app入口函数
- *
+ * @brief 系统主状态机
  */
 void app_main(void)
 {
-    uint32_t count = 0;
-    char     InfoBuffer[1024];
-    esp32_board_init();                          // 初始化NVS,生成设备名
-    watchdog_monitor();                          // 初始化看门狗、限定投食时间
-    nvs_to_net();                                // 从nvs中读取配置信息到结构体
-    init_uart();                                 // 初始化串口
-    pwm_init();                                  // 初始化PWM驱动
-    key_init();                                  // 初始化按键检测
-    ina226_task_init();                          // 初始化电机监测任务
-    if (strlen(config_net_info.devicepass) >= 6) // 判断是否存在mqtt密钥
+    // 创建状态切换信号量（初始为0，需由其他任务 give）
+    g_state_switch_sem = xSemaphoreCreateBinary();
+    if (!g_state_switch_sem)
     {
-        while (!mqtt_private_flag)
+        ESP_LOGE(TAG, "Failed to create state switch semaphore");
+        restart();
+    }
+
+    ESP_LOGI(TAG, "System starting...");
+
+    for (;;)
+    {
+        switch (sys_current_state)
         {
-            count++;
-            vTaskDelay(100 / portTICK_PERIOD_MS);
-            if (count >= 3 * 6000) // 等待连接超时30分钟 直接重启
-            {
-                count = 0;
-                ESP_LOGE(TAG, "4G连接超时!!!立刻重启,如多次失败请重新配网");
+            case STATE_INITIALIZATION: {
+                ESP_LOGI(TAG, "=== STATE: INITIALIZATION ===");
+                esp32_board_init(); // NVS, 设备名生成
+                watchdog_monitor(); // 看门狗 & 投食限制
+                nvs_to_net();       // 从 NVS 加载网络配置
+                pwm_init();
+                key_init();
+                ina226_task_init();
+                init_uart();
+
+                // 根据是否已配网决定下一步
+                if (strlen(config_net_info.devicepass) >= 6)
+                {
+                    ESP_LOGI(TAG, "Private MQTT credentials found, skip BLE");
+                    sys_current_state = STATE_4G_CONNECT_PRIVATE;
+                }
+                else
+                {
+                    ESP_LOGI(TAG, "No private credentials, connect public MQTT first");
+                    sys_current_state = STATE_4G_CONNECT_PUBLIC;
+                }
+                break;
+            }
+
+            case STATE_4G_CONNECT_PUBLIC: {
+                ESP_LOGI(TAG, "=== STATE: CONNECT PUBLIC MQTT ===");
+                enter_mqtt_mode(); // 设置 MQTT 模式（4G 模块）
+                vTaskDelay(pdMS_TO_TICKS(500));
+                printf_4g("AT+MQTT?\r\n");
+                // 等待连接成功（带超时）
+                uint32_t timeout = 0;
+                while (!mqtt_connect_flag && timeout < 30)
+                { // 最多等待 30 秒
+                    vTaskDelay(pdMS_TO_TICKS(1000));
+                    timeout++;
+                }
+
+                if (mqtt_connect_flag)
+                {
+                    ESP_LOGI(TAG, "Public MQTT connected successfully");
+                    sys_current_state = STATE_BLE_PROVISIONING;
+                }
+                else
+                {
+                    ESP_LOGE(TAG, "Public MQTT connection timeout, retrying...");
+                    vTaskDelay(pdMS_TO_TICKS(2000));
+                    // 不跳出循环，继续重试（状态不变）
+                }
+                break;
+            }
+
+            case STATE_BLE_PROVISIONING: {
+                ESP_LOGI(TAG, "=== STATE: BLE PROVISIONING ===");
+                esp32_ble_init(); // 启动蓝牙配网服务
+
+                // 等待配网完成（BLE 回调中会 give 信号量）
+                if (xSemaphoreTake(g_state_switch_sem, pdMS_TO_TICKS(120000)) == pdTRUE)
+                {
+                    ESP_LOGI(TAG, "BLE provisioning completed");
+                    sys_current_state = STATE_4G_CONNECT_PRIVATE;
+                }
+                else
+                {
+                    ESP_LOGW(TAG, "BLE provisioning timeout, restarting");
+                    sys_current_state = STATE_ERROR_RECOVERY;
+                }
+                break;
+            }
+
+            case STATE_4G_CONNECT_PRIVATE: {
+                ESP_LOGI(TAG, "=== STATE: CONNECT PRIVATE MQTT ===");
+                mqtt_connect_private();
+
+                // 等待私有 MQTT 连接成功（超时 60 秒）
+                if (xSemaphoreTake(g_state_switch_sem, pdMS_TO_TICKS(60000)) == pdTRUE)
+                {
+                    ESP_LOGI(TAG, "Private MQTT connected");
+                    sys_current_state = STATE_NORMAL_OPERATION;
+                }
+                else
+                {
+                    ESP_LOGE(TAG, "Private MQTT connection timeout");
+                    sys_current_state = STATE_ERROR_RECOVERY;
+                }
+                break;
+            }
+
+            case STATE_NORMAL_OPERATION: {
+                ESP_LOGI(TAG, "=== STATE: NORMAL OPERATION ===");
+                ds18b20_init();
+                aht20_init();
+                hx711_init();
+                mqtt_start_data_tasks();
+                // 等待异常事件（如断连超时、OTA、恢复出厂等会触发状态切换）
+                if (xSemaphoreTake(g_state_switch_sem, portMAX_DELAY) == pdTRUE)
+                {
+                    ESP_LOGI(TAG, "Received state switch request");
+                    // 下一状态由其他任务设置（如 mqtt_disconnect_task 触发 restart）
+                    // 或由 parse_data 中 factory_reset 触发
+                }
+                break;
+            }
+
+            case STATE_ERROR_RECOVERY: {
+                ESP_LOGE(TAG, "=== STATE: ERROR RECOVERY ===");
+                ESP_LOGE(TAG, "System entering recovery mode, restarting in 5s...");
+                vTaskDelay(pdMS_TO_TICKS(5000));
+                sys_current_state = STATE_INITIALIZATION;
                 restart();
                 break;
             }
+
+            default:
+                ESP_LOGE(TAG, "Unknown state: %d, restarting", (int)sys_current_state);
+                restart();
+                break;
         }
 
-        if (mqtt_private_flag)
+        // 避免状态机过于频繁轮询（除阻塞状态外）
+        if (sys_current_state != STATE_NORMAL_OPERATION && sys_current_state != STATE_BLE_PROVISIONING &&
+            sys_current_state != STATE_4G_CONNECT_PRIVATE)
         {
-            printf("4G连接成功,开始初始化外设!!!\r\n");
-            mqtt_init();    // 后再开始连接MQTT服务
-            ds18b20_init(); // 初始化DS18B20温度传感器
-            aht20_init();   // 初始化温湿度传感器
-            hx711_init();   // 初始化称重模块
+            vTaskDelay(pdMS_TO_TICKS(500));
         }
-        else
-        {
-            printf("4G连接超时!继续执行按键!!\r\n");
-        }
-    }
-    else
-    {
-        // enter_mqtt_mode();
-        esp32_ble_init(); // 初始化蓝牙配网
-        printf("-------已开启蓝牙,请先配网-------\r\n");
-    }
-
-    while (true)
-    {
-        vTaskDelay(1000 * 60 * 10 / portTICK_PERIOD_MS); // 10分钟打印一次
-        vTaskList(InfoBuffer);                           // 获取所有任务的信息
-        ESP_LOGI("main", "\r\n%s", InfoBuffer);          // 通过串口打印所有任务的信息
     }
 }
