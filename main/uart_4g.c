@@ -1,11 +1,11 @@
 #include "common.h"
-#include <stdio.h>
-#include <string.h>
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include "freertos/queue.h"
 #include "driver/uart.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
+#include <stdio.h>
+#include <string.h>
 
 // 设置接收方接收的连续和相同字符的数目，它定义了一个UART模式
 #define PATTERN_CHR_NUM  (3)
@@ -305,7 +305,9 @@ static void init_4g_task(void *pvParameters)
     }
     ESP_LOGI(TAG, "检测MQTT参数是否以下开头:%s", compare_private_temp);
 
-    len = snprintf((char *)mqtt_para_init, sizeof(mqtt_para_init), "+MQTT=\"Feed-4G-%ld\",\"\",\"\"", mqtt_rand_data);
+    len = snprintf((char *)mqtt_para_init, sizeof(mqtt_para_init),
+                   "+MQTT=\"Feed-4G-%" PRIu32 "\",\"\",\"\"", // 注意 % 与 PRIu32 的拼接
+                   mqtt_rand_data);
     if (len >= sizeof(mqtt_para_init))
     {
         ESP_LOGW(TAG, "mqtt_para_init buffer may be truncated");
@@ -394,4 +396,34 @@ void init_uart(void)
     xTaskCreate(uart_event_task, "uart_event_task", 2048, NULL, 12, NULL);
     // 创建4G初始化及检测函数 开启一个独立线程来配置MQTT，不影响其他初始化操作
     xTaskCreate(init_4g_task, "4G init task", 2048, NULL, 12, NULL);
+}
+
+void printf_4g(const char *format, ...)
+{
+    if (format != NULL)
+    {
+        char    buffer[256]; // 根据需要可调整缓冲区大小
+        va_list args;
+        va_start(args, format);
+        int len = vsnprintf(buffer, sizeof(buffer), format, args);
+        va_end(args);
+
+        if (len > 0)
+        {
+            ESP_LOGI(TAG, "[UART Printf]: %s", buffer);
+            int ret = uart_write_bytes(UART_NUM_1, buffer, len);
+            if (ret < 0)
+            {
+                ESP_LOGE(TAG, "Failed to print formatted data via UART1");
+            }
+        }
+        else
+        {
+            ESP_LOGW(TAG, "Formatted string is empty or error occurred");
+        }
+    }
+    else
+    {
+        ESP_LOGW(TAG, "Attempt to print NULL format string via UART1");
+    }
 }

@@ -26,6 +26,7 @@ extern char mqtt_para_init[64];
 
 int  send_4g(char *data);
 void send_4g_cmd_check(char *command, uint8_t wait, uint8_t retry, ATResult_TypeDef check);
+void printf_4g(const char *format, ...);
 void init_uart(void);
 
 #endif

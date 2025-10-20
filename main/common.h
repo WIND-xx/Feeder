@@ -14,89 +14,91 @@
 #define __COMMON_H
 
 /* ---------------------------- 系统核心头文件 ---------------------------- */
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
-#include <stdint.h>
-#include <stddef.h>
 #include <assert.h>
-#include <math.h>
 #include <errno.h>
+#include <math.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
-#include "sdkconfig.h"
-#include "esp_system.h"
-#include "esp_log.h"
+#include "esp32/rom/ets_sys.h"
 #include "esp_err.h"
+#include "esp_event.h"
+#include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_netif.h"
-#include "esp_event.h"
-#include "esp32/rom/ets_sys.h"
+#include "esp_system.h"
+#include "sdkconfig.h"
 
 #include "freertos/FreeRTOS.h"
+#include "freertos/FreeRTOSConfig.h"
+#include "freertos/event_groups.h"
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
-#include "freertos/event_groups.h"
 #include "freertos/task.h"
-#include "freertos/FreeRTOSConfig.h"
 
 /* ---------------------------- 网络相关头文件 ---------------------------- */
-#include "esp_wifi.h"
 #include "esp_eth_mac.h"
 #include "esp_eth_phy.h"
 #include "esp_smartconfig.h"
+#include "esp_wifi.h"
 
 #include "lwip/dns.h"
 #include "lwip/netdb.h"
 #include "lwip/sockets.h"
 
-#include "mqtt_client.h"
 #include "cJSON.h"
-/* ---------------------------- 存储与OTA头文件 ---------------------------- */
-#include "nvs_flash.h"
-#include "nvs.h"
+#include "mqtt_client.h"
 
-#include "esp_ota_ops.h"
-#include "esp_image_format.h"
-#include "esp_http_client.h"
+/* ---------------------------- 存储与OTA头文件 ---------------------------- */
+#include "nvs.h"
+#include "nvs_flash.h"
+
 #include "esp_flash_partitions.h"
+#include "esp_http_client.h"
+#include "esp_image_format.h"
+#include "esp_ota_ops.h"
 #include "esp_partition.h"
 
 /* ---------------------------- BLE相关头文件 ---------------------------- */
+#include "console/console.h"
 #include "esp_nimble_hci.h"
-#include "nimble/nimble_port.h"
-#include "nimble/nimble_port_freertos.h"
+#include "host/ble_att.h"
+#include "host/ble_gatt.h"
 #include "host/ble_hs.h"
 #include "host/ble_uuid.h"
-#include "host/ble_gatt.h"
-#include "host/ble_att.h"
 #include "host/util/util.h"
+#include "nimble/nimble_port.h"
+#include "nimble/nimble_port_freertos.h"
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
-#include "console/console.h"
 
 /* ---------------------------- 外设驱动头文件 ---------------------------- */
 #include "driver/gpio.h"
 #include "driver/uart.h"
 
 /* ---------------------------- 传感器与执行器头文件 ---------------------------- */
-#include "ds18b20.h"
 #include "aht20.h"
+#include "ds18b20.h"
 #include "hx711.h"
+
 // #include "bm8563.h"  // 注释：未使用的RTC模块
 #include "ina226.h"
 #include "sg90.h"
 
 /* ---------------------------- 自定义模块头文件 ---------------------------- */
-#include "watchdog.h"
+#include "aht20_task.h"
+#include "ds18b20_task.h"
+#include "esp32_sys_ble.h"
 #include "esp32_sys_nvs.h"
+#include "esp32_sys_ota.h"
+#include "monitor_task.h"
 #include "mqtt_tools.h"
 #include "pwm_tools.h"
 #include "uart_4g.h"
-#include "esp32_sys_ota.h"
-#include "esp32_sys_ble.h"
-#include "monitor_task.h"
-#include "ds18b20_task.h"
-#include "aht20_task.h"
+#include "watchdog.h"
 
 /* ---------------------------- 引脚定义（按功能分组） ---------------------------- */
 // 电机控制引脚

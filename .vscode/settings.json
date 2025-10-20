@@ -1,12 +1,11 @@
 {
   "C_Cpp.intelliSenseEngine": "default",
-  "clangd.path": "/home/cc/esp/v5.5/esp-idf/tools/tools/esp-clang/esp-19.1.2_20250312/esp-clang/bin/clangd",
+  "clangd.path": "/home/cc/.espressif/tools/esp-clang/esp-19.1.2_20250312/esp-clang/bin/clangd",
   "clangd.arguments": [
     "--background-index",
-    "--query-driver=/home/cc/esp/v5.5/esp-idf/tools/tools/xtensa-esp-elf/esp-14.2.0_20250730/xtensa-esp-elf/bin/xtensa-esp32-elf-gcc",
-    "--compile-commands-dir=/home/cc/Documents/esp-project/feeder-espidf5.5/build"
+    "--query-driver=/home/cc/.espressif/tools/xtensa-esp-elf/esp-14.2.0_20241119/xtensa-esp-elf/bin/xtensa-esp32-elf-gcc",
+    "--compile-commands-dir=/home/cc/Documents/esp-project/feeder/build"
   ],
-  "files.associations": {
-    "common.h": "c"
-  }
+  "idf.port": "/dev/ttyUSB0",
+  "idf.flashType": "UART"
 }

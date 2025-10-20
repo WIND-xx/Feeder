@@ -213,7 +213,8 @@ void app_feed_timeout(uint16_t code)
     else
     {
         // 关闭投食
-        ret = snprintf(temp, sizeof(temp), "{\"method\":\"app_feed\",\"speed\":%d,\"msg_id\":%ld}", code, feed_mqtt_id);
+        ret = snprintf(temp, sizeof(temp), "{\"method\":\"app_feed\",\"speed\":%d,\"msg_id\":%" PRIu32 "}", code,
+                       feed_mqtt_id);
     }
 
     if (ret < 0 || ret >= sizeof(temp))
@@ -242,7 +243,8 @@ void replay_keyfeed(uint16_t code)
     else
     {
         // 关闭按键投食
-        ret = snprintf(temp, sizeof(temp), "{\"method\":\"key_feed\",\"speed\":%d,\"msg_id\":%ld}", code, feed_mqtt_id);
+        ret = snprintf(temp, sizeof(temp), "{\"method\":\"key_feed\",\"speed\":%d,\"msg_id\":%" PRIu32 "}", code,
+                       feed_mqtt_id);
     }
 
     if (ret < 0 || ret >= sizeof(temp))

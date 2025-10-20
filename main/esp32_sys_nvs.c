@@ -12,10 +12,10 @@
  */
 
 /* Private includes ----------------------------------------------------------*/
-#include "common.h"
-#include <string.h>
-#include <stdlib.h>
 #include "esp32_sys_nvs.h"
+#include "common.h"
+#include <stdlib.h>
+#include <string.h>
 
 /* Private typedef -----------------------------------------------------------*/
 // NVS命名空间宏定义（统一管理，便于修改）
@@ -177,7 +177,7 @@ void enter_mqtt_mode(void)
     send_4g_cmd_check(AT_CMD_DTU_TASK, 1, 3, AT_DTU_TASK);
 
     // 生成随机MQTT客户端ID（10-99之间的随机数）
-    snprintf(mqtt_cmd, sizeof(mqtt_cmd), "AT+MQTT=\"Feed-4G-%ld\",\"\",\"\"\r\n", (esp_random() % 90) + 10);
+    snprintf(mqtt_cmd, sizeof(mqtt_cmd), "AT+MQTT=\"Feed-4G-%" PRIu32 "\",\"\",\"\"\r\n", (esp_random() % 90) + 10);
     send_4g_cmd_check(mqtt_cmd, 2, 3, AT_MQTT_INT);
 
     // 设置MQTT服务器地址和端口

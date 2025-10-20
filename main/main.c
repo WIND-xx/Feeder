@@ -31,7 +31,7 @@ void app_main(void)
     uint32_t count = 0;
     char     InfoBuffer[1024];
     esp32_board_init();                          // 初始化NVS,生成设备名
-    watchdog_monitor();                          // 初始化看门狗、限定投食时间。
+    watchdog_monitor();                          // 初始化看门狗、限定投食时间
     nvs_to_net();                                // 从nvs中读取配置信息到结构体
     init_uart();                                 // 初始化串口
     pwm_init();                                  // 初始化PWM驱动
