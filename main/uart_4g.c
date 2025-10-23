@@ -194,8 +194,6 @@ static void uart_event_task(void *pvParameters)
             }
         }
     }
-
-    // 理论上不会执行到此处
     free(dtmp);
     vTaskDelete(NULL);
 }

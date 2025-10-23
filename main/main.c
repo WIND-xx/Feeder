@@ -24,7 +24,6 @@ static const char *TAG = "main_app";
 system_state_t    sys_current_state = STATE_INITIALIZATION;
 SemaphoreHandle_t g_state_switch_sem = NULL;
 
-// 电机相关全局变量（根据 common.h 保留）
 uint8_t           moto_status = LEISURE;
 uint8_t           moto_mode = NOT_MODE;
 SemaphoreHandle_t i2c_mutex = NULL;
@@ -57,7 +56,7 @@ void app_main(void)
                 key_init();
                 ina226_task_init();
                 init_uart();
-
+                vTaskDelay(pdMS_TO_TICKS(3000)); // 等待 4G 模块启动完成
                 // 根据是否已配网决定下一步
                 if (strlen(config_net_info.devicepass) >= 6)
                 {
@@ -74,8 +73,8 @@ void app_main(void)
 
             case STATE_4G_CONNECT_PUBLIC: {
                 ESP_LOGI(TAG, "=== STATE: CONNECT PUBLIC MQTT ===");
-                enter_mqtt_mode(); // 设置 MQTT 模式（4G 模块）
-                vTaskDelay(pdMS_TO_TICKS(500));
+                connect_pub_mqtt(); // 连接公共 MQTT 服务器
+                vTaskDelay(pdMS_TO_TICKS(1000));
                 printf_4g("AT+MQTT?\r\n");
                 // 等待连接成功（带超时）
                 uint32_t timeout = 0;

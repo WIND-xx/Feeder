@@ -168,7 +168,7 @@ void restart(void)
  * @note 1. 清除网络配置、HX711校准值、最大投食时间等所有NVS数据
  *       2. 发送AT指令重置4G模块参数
  */
-void enter_mqtt_mode(void)
+void connect_pub_mqtt(void)
 {
     char mqtt_cmd[64] = {0};
     // 3. 重置4G模块（发送AT指令）
@@ -196,7 +196,7 @@ void factory_reset(void)
         ESP_LOGE(TAG, "nvs_flash_erase失败: %s", esp_err_to_name(err));
         return; // 擦除失败，不继续后续操作
     }
-    enter_mqtt_mode();
+    connect_pub_mqtt();
     ESP_LOGI(TAG, "ESP32-NVS已清空，4G模块已重置，即将重启...");
     restart(); // 重置完成后重启设备
 }

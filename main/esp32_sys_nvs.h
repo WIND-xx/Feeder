@@ -31,7 +31,7 @@ extern net_info config_net_info;
 /* Exported functions --------------------------------------------------------*/
 void esp32_board_init(void);
 void restart(void);
-void enter_mqtt_mode(void);
+void connect_pub_mqtt(void);
 void factory_reset(void);
 
 void clean_struct(void);
