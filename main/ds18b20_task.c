@@ -59,7 +59,7 @@ void ds18b20_measure_task(void *p)
         {
             ESP_ERROR_CHECK(ds18b20_trigger_temperature_conversion(ds18b20s[0]));
             ESP_ERROR_CHECK(ds18b20_get_temperature(ds18b20s[0], &water_temperature));
-            ESP_LOGI(TAG, "water_temperature: %.2fC", water_temperature);
+            // ESP_LOGI(TAG, "water_temperature: %.2fC", water_temperature);
         }
         else
         {

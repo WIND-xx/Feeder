@@ -16,15 +16,55 @@ static SemaphoreHandle_t s_at_mutex = NULL;
 
 // ------------------ 内部辅助函数 ------------------
 
-int at_4g_send_raw(const char *data)
+int at_4g_send_raw(const char *data, size_t length)
 {
     if (!data) return -1;
-    ESP_LOGI(TAG, "[AT Send]: %d, %s", strlen(data), data);
-    int ret = uart_write_bytes(UART_PORT, data, strlen(data));
+    
+    // 输出原始数据
+    // ESP_LOG_BUFFER_HEX_LEVEL(TAG, data, length, ESP_LOG_INFO);
+    ESP_LOGI(TAG, "[AT Send]: %d, %s", length, data);
+    
+    int ret = uart_write_bytes(UART_PORT, data, length);
     if (ret < 0)
     {
         ESP_LOGE(TAG, "UART send failed");
     }
+    return ret;
+}
+
+int at_4g_send_formatted(const char *format, ...)
+{
+    if (!format) return -1;
+    
+    va_list args;
+    va_start(args, format);
+    
+    // 计算格式化后字符串的长度
+    int len = vsnprintf(NULL, 0, format, args);
+    va_end(args);
+    
+    if (len <= 0) return -1;
+    
+    // 分配缓冲区
+    char *buffer = malloc(len + 1);
+    if (!buffer) return -1;
+    
+    // 格式化字符串
+    va_start(args, format);
+    vsnprintf(buffer, len + 1, format, args);
+    va_end(args);
+    
+    // 输出格式化后的数据
+    ESP_LOGI(TAG, "[AT Send]: %d, %s", len, buffer);
+    
+    // 发送数据
+    int ret = uart_write_bytes(UART_PORT, buffer, len);
+    if (ret < 0)
+    {
+        ESP_LOGE(TAG, "UART send failed");
+    }
+    
+    free(buffer);
     return ret;
 }
 
@@ -56,11 +96,11 @@ void at_4g_send_cmd_wait(const char *command, uint8_t wait_100ms, uint8_t retry,
 
     for (uint8_t i = 0; i < retry; i++)
     {
-        at_4g_send_raw(command);
+        at_4g_send_raw(command, strlen(command));
         vTaskDelay(wait_100ms * 100 / portTICK_PERIOD_MS);
 
         if (at_4g_check_result(expected_flag))
-        {
+        {   
             break;
         }
     }

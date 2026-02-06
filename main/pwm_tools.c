@@ -161,7 +161,7 @@ bool set_moto(uint32_t data)
     {
         ESP_LOGI("MOTO CONTROL", "档位错误 !!!");
     }
-    return true;
+    return false;
 }
 #endif
 

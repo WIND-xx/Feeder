@@ -116,8 +116,8 @@ void ina226_printf_task(void *arg)
         }
         if (xQueueReceive(ina226_queue, &data, pdMS_TO_TICKS(3000)) == pdTRUE)
         {
-            ESP_LOGI(TAG, "Shunt: %.6f V | Bus: %.3f V | Current: %.3f A | Power: %.3f W", data.shunt_voltage,
-                     data.bus_voltage, data.current, data.power);
+            // ESP_LOGI(TAG, "Shunt: %.6f V | Bus: %.3f V | Current: %.3f A | Power: %.3f W", data.shunt_voltage,
+            //          data.bus_voltage, data.current, data.power);
         }
         else
         {

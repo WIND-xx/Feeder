@@ -26,7 +26,7 @@ extern "C"
     void at_4g_init(void);
 
     // 发送原始数据（底层）
-    int at_4g_send_raw(const char *data);
+    int at_4g_send_raw(const char *data, size_t length);
 
     // 发送带 \r\n 的 AT 命令，并等待特定结果标志
     void at_4g_send_cmd_wait(const char *command, uint8_t wait_100ms, uint8_t retry, ATResult_TypeDef expected_flag);

@@ -24,7 +24,7 @@ static uint8_t     current_angle = 0; // 记录当前角度
 
 // 算法选择（通过条件编译切换）
 // #define SMOOTH_ALGORITHM 0     // 0: 直接驱动(无平滑)；1: 线性插值算法；2: S曲线算法
-#define SMOOTH_ALGORITHM 1
+#define SMOOTH_ALGORITHM 0
 // #define SMOOTH_ALGORITHM 2
 
 #define PWM_PERIOD_US (1000000 / SG90_FREQ_HZ)

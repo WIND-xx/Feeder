@@ -43,8 +43,8 @@ void aht20_measure_task(void *arg)
         }
         sprintf(aht20_data.humidity, "%2.0f", humidity);
         sprintf(aht20_data.temperature, "%2.2f", temperature);
-        ESP_LOGI(TAG, "%-20s: %s%%", "humidity is", aht20_data.humidity);
-        ESP_LOGI(TAG, "%-20s: %s°C", "temperature is", aht20_data.temperature);
+        // ESP_LOGI(TAG, "%-20s: %s%%", "humidity is", aht20_data.humidity);
+        // ESP_LOGI(TAG, "%-20s: %s°C", "temperature is", aht20_data.temperature);
         xQueueSend(aht20_queue, &aht20_data, 0);
         vTaskDelay(pdMS_TO_TICKS(2000));
     }

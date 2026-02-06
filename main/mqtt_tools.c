@@ -134,7 +134,7 @@ void replay_keyfeed(uint16_t speed)
 void sub_topic(void)
 {
     char cmd[MQTT_TOPIC_MAX_LEN];
-    int  len = snprintf(cmd, sizeof(cmd), "AT+MQSUB=\"1\",\"2\",\"4\",\"jxw/v1/d0/%s/data_down\"\r\n",
+    int  len = snprintf(cmd, sizeof(cmd), "AT+MQSUB=\"1\",\"1\",\"4\",\"jxw/v1/d0/%s/data_down\"\r\n",
                         config_net_info.devicename);
     if (len > 0 && len < (int)sizeof(cmd))
     {
@@ -150,7 +150,7 @@ void sub_topic(void)
 void pub_topic(void)
 {
     char cmd[MQTT_TOPIC_MAX_LEN];
-    int  len = snprintf(cmd, sizeof(cmd), "AT+MQPUB=\"1\",\"2\",\"4\",\"jxw/v1/d0/%s/data_up\"\r\n",
+    int  len = snprintf(cmd, sizeof(cmd), "AT+MQPUB=\"1\",\"1\",\"4\",\"jxw/v1/d0/%s/data_up\"\r\n",
                         config_net_info.devicename);
     if (len > 0 && len < (int)sizeof(cmd))
     {
@@ -168,14 +168,14 @@ int parse_data(const char *data, int data_len)
 {
     if (!data || data_len <= 0)
     {
-        ESP_LOGE(TAG, "parse_data: invalid input");
+        ESP_LOGE(TAG, "parse_data: 输入参数无效");
         return 0;
     }
 
     cJSON *root = cJSON_ParseWithLength(data, data_len);
     if (!root)
     {
-        ESP_LOGE(TAG, "JSON parse failed: %s", cJSON_GetErrorPtr());
+        ESP_LOGE(TAG, "JSON解析失败: %s", cJSON_GetErrorPtr());
         return 0;
     }
 
@@ -189,11 +189,13 @@ int parse_data(const char *data, int data_len)
     cJSON *method_item = cJSON_GetObjectItem(root, "method");
     if (!method_item || !cJSON_IsString(method_item) || !method_item->valuestring)
     {
+        ESP_LOGE(TAG, "parse_data: 缺少或无效的method参数");
         cJSON_Delete(root);
         return 0;
     }
 
     const char *method = method_item->valuestring;
+    int ret = 0;
 
     if (strcmp(method, "init") == 0)
     {
@@ -205,9 +207,11 @@ int parse_data(const char *data, int data_len)
             replay_cloud("init", 200, msg_id);
             net_to_nvs();
             restart();
+            ret = 1;
         }
         else
         {
+            ESP_LOGE(TAG, "parse_data: init命令缺少或无效的password参数");
             replay_cloud("init", 400, msg_id);
         }
     }
@@ -215,50 +219,78 @@ int parse_data(const char *data, int data_len)
     {
         feed_mqtt_id = msg_id;
         cJSON *speed_item = cJSON_GetObjectItem(root, "speed");
-        if (speed_item && cJSON_IsNumber(speed_item))
+        if (!speed_item)
         {
-            int speed = speed_item->valueint;
-            if (speed != 0)
-            {
-                moto_mode = APP_MODE;
-                if (set_moto(speed))
-                {
-                    feed_time = 0;
-                    replay_cloud("app_feed", 200, msg_id);
-                }
-                else
-                {
-                    replay_cloud("app_feed", 400, msg_id);
-                }
-            }
-            else
-            {
-                moto_mode = NOT_MODE;
-                if (set_moto(0))
-                {
-                    replay_cloud("app_feed", 200, msg_id);
-                }
-                else
-                {
-                    replay_cloud("app_feed", 400, msg_id);
-                }
-            }
+            ESP_LOGW(TAG, "app_feed命令缺少speed参数");
+            replay_cloud("app_feed", 400, msg_id);
         }
         else
         {
-            replay_cloud("app_feed", 400, msg_id);
+            int speed = -1;
+            // 兼容数字类型和字符串类型
+            if (cJSON_IsNumber(speed_item))
+            {
+                speed = speed_item->valueint;
+            }
+            else if (cJSON_IsString(speed_item) && speed_item->valuestring)
+            {
+                speed = atoi(speed_item->valuestring);
+            }
+
+            // 验证速度参数有效性（0-3）
+            if (speed < 0 || speed > 3)
+            {
+                ESP_LOGW(TAG, "speed值无效: %d, 有效范围0-3", speed);
+                replay_cloud("app_feed", 400, msg_id);
+            }
+            else
+            {
+                if (speed != 0)
+                {
+                    moto_mode = APP_MODE;
+                    if (set_moto(speed))
+                    {
+                        feed_time = 0;
+                        ESP_LOGI(TAG, "APP远程喂食启动，速度: %d，消息ID: %ld", speed, msg_id);
+                        replay_cloud("app_feed", 200, msg_id);
+                        ret = 1;
+                    }
+                    else
+                    {
+                        ESP_LOGE(TAG, "启动APP远程喂食失败，速度: %d", speed);
+                        replay_cloud("app_feed", 400, msg_id);
+                    }
+                }
+                else
+                {
+                    moto_mode = NOT_MODE;
+                    if (set_moto(0))
+                    {
+                        ESP_LOGI(TAG, "APP远程喂食停止，消息ID: %ld", msg_id);
+                        replay_cloud("app_feed", 200, msg_id);
+                        ret = 1;
+                    }
+                    else
+                    {
+                        ESP_LOGE(TAG, "停止APP远程喂食失败");
+                        replay_cloud("app_feed", 400, msg_id);
+                    }
+                }
+            }
         }
     }
     else if (strcmp(method, "key_feed") == 0)
     {
         feed_mqtt_id = msg_id;
-        ESP_LOGI(TAG, "Received key_feed command, msg_id: %ld", msg_id);
-        // 实际逻辑应在按键任务中处理，此处仅记录 ID
+        ESP_LOGI(TAG, "收到按键喂食命令，消息ID: %ld", msg_id);
+        ret = 1;
     }
     else if (strcmp(method, "weight_zero") == 0)
     {
         change_hx711_std();
         replay_cloud("weight_zero", 200, msg_id);
+        ESP_LOGI(TAG, "重量校准归零完成，消息ID: %ld", msg_id);
+        ret = 1;
     }
     else if (strcmp(method, "weight_calib") == 0)
     {
@@ -267,9 +299,12 @@ int parse_data(const char *data, int data_len)
         {
             calibration_hx711(calib->valueint);
             replay_cloud("weight_calib", 200, msg_id);
+            ESP_LOGI(TAG, "重量系数校准完成，系数: %d，消息ID: %ld", calib->valueint, msg_id);
+            ret = 1;
         }
         else
         {
+            ESP_LOGW(TAG, "weight_calib命令缺少或无效的calibration参数");
             replay_cloud("weight_calib", 400, msg_id);
         }
     }
@@ -281,17 +316,22 @@ int parse_data(const char *data, int data_len)
             feedmax_to_nvs(dur->valueint);
             feed_max = dur->valueint;
             replay_cloud("max_feed", 200, msg_id);
+            ESP_LOGI(TAG, "最大喂食时长设置完成，时长: %d秒，消息ID: %ld", dur->valueint, msg_id);
+            ret = 1;
         }
         else
         {
+            ESP_LOGW(TAG, "max_feed命令缺少或无效的duration参数");
             replay_cloud("max_feed", 400, msg_id);
         }
     }
     else if (strcmp(method, "factory_reset") == 0)
     {
         replay_cloud("factory_reset", 200, msg_id);
+        ESP_LOGI(TAG, "执行恢复出厂设置，消息ID: %ld", msg_id);
         factory_reset();
         restart();
+        ret = 1;
     }
     else if (strcmp(method, "ota") == 0)
     {
@@ -301,18 +341,25 @@ int parse_data(const char *data, int data_len)
             strncpy(ota_url, url->valuestring, sizeof(ota_url) - 1);
             ota_url[sizeof(ota_url) - 1] = '\0';
             replay_cloud("ota", 200, msg_id);
+            ESP_LOGI(TAG, "开始OTA升级，URL: %s，消息ID: %ld", url->valuestring, msg_id);
             esp32_ota();
+            ret = 1;
         }
         else
         {
+            ESP_LOGW(TAG, "ota命令缺少或无效的url参数");
             replay_cloud("ota", 400, msg_id);
         }
     }
+    else
+    {
+        ESP_LOGW(TAG, "parse_data: 不支持的命令方法: %s", method);
+        replay_cloud(method, 400, msg_id);
+    }
 
     cJSON_Delete(root);
-    return 1;
+    return ret;
 }
-
 /* ------------------ 任务实现 ------------------ */
 
 static void mqtt_send_task(void *pvParameters)
@@ -363,7 +410,7 @@ static void mqtt_send_task(void *pvParameters)
                 }
             }
         }
-        vTaskDelay(pdMS_TO_TICKS(1000));
+        vTaskDelay(pdMS_TO_TICKS(10000));
     }
 }
 
@@ -451,5 +498,5 @@ void mqtt_connect_private(void)
 void mqtt_start_data_tasks(void)
 {
     xTaskCreate(mqtt_send_task, "mqtt_send", MQTT_TASK_STACK_SIZE, NULL, MQTT_TASK_PRIORITY - 1, NULL);
-    xTaskCreate(mqtt_disconnect_task, "mqtt_disconn", 2048, NULL, MQTT_TASK_PRIORITY - 2, NULL);
+    xTaskCreate(mqtt_disconnect_task, "mqtt_disconn", MQTT_TASK_STACK_SIZE, NULL, MQTT_TASK_PRIORITY - 2, NULL);
 }

@@ -25,7 +25,7 @@ uint32_t       mqtt_rand_data;
 
 int send_4g(char *data)
 {
-    return at_4g_send_raw(data);
+    return at_4g_send_raw(data, strlen(data));
 }
 
 void printf_4g(const char *format, ...)
@@ -100,13 +100,13 @@ void parse_uart_data(char *data, uint8_t length)
         }
     }
 
-    if (strstr(data, "+MQPUB=\"1\",\"2\",\"4\",\"jxw/v1/d0/FD_") != NULL)
+    if (strstr(data, "+MQPUB=\"1\",\"1\",\"4\",\"jxw/v1/d0/FD_") != NULL)
     {
         ESP_LOGI(TAG, "4G-MQTT推送参数正确!!!");
         mqtt_pub_flag = 1;
     }
 
-    if (strstr(data, "+MQSUB=\"1\",\"2\",\"4\",\"jxw/v1/d0/FD_") != NULL)
+    if (strstr(data, "+MQSUB=\"1\",\"1\",\"4\",\"jxw/v1/d0/FD_") != NULL)
     {
         ESP_LOGI(TAG, "4G-MQTT订阅参数正确!!!");
         mqtt_sub_flag = 1;
@@ -290,6 +290,6 @@ void init_uart(void)
     // 初始化 AT 命令模块（关键！）
     at_4g_init();
 
-    xTaskCreate(uart_event_task, "uart_event_task", 2048, NULL, 12, NULL);
-    xTaskCreate(init_4g_task, "4G init task", 2048, NULL, 12, NULL);
+    xTaskCreate(uart_event_task, "uart_event_task", 4096, NULL, 12, NULL);
+    xTaskCreate(init_4g_task, "4G init task", 4096, NULL, 12, NULL);
 }
