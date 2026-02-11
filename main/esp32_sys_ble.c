@@ -691,7 +691,7 @@ void esp32_ble_init(void)
     nimble_port_freertos_init(blehr_host_task);
 
     // 6. 创建BLE配网监控任务（监控超时和指令处理）
-    if (xTaskCreate(watching_ble, "watching_ble", 4096, NULL, 8, NULL) != pdPASS)
+    if (xTaskCreate(watching_ble, "watching_ble", 4096, NULL, 10, NULL) != pdPASS)
     {
         ESP_LOGE(tag, "BLE配网监控任务创建失败（内存不足）");
         nimble_port_deinit(); // 任务创建失败，释放NimBLE资源

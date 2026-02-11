@@ -286,7 +286,7 @@ void hx711_init(void)
 
     // 创建重量测量任务
     BaseType_t result =
-        xTaskCreate(weight_task, "hx711_task", WEIGHT_TASK_STACK_SIZE, NULL, WEIGHT_TASK_PRIORITY, NULL);
+        xTaskCreate(weight_task, "hx711_task", WEIGHT_TASK_STACK_SIZE, NULL, 5, NULL);
 
     if (result != pdPASS)
     {

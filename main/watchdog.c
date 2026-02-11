@@ -152,7 +152,7 @@ void key_task(void *pvParameters)
         }
         else
         {
-            if (button > 10 && button < 1000) // 10秒及以内
+            if (button > 10 && button < 300) // 10秒及以内
             {
                 printf("短按 = %0.2f 秒!!!\r\n", button * 0.01);
                 if (moto_status == LEISURE)
@@ -175,12 +175,11 @@ void key_task(void *pvParameters)
                     }
                 }
             }
-            else if (button >= 1000) // 10秒及以上
+            else if (button >= 500) // 10秒及以上
             {
                 printf("长按 = %0.2f 秒!!!\r\n", button * 0.01);
-                factory_reset();
                 vTaskDelay(100 / portTICK_PERIOD_MS);
-                restart();
+                factory_reset();
             }
 
             button = 0;
@@ -204,3 +203,4 @@ void key_init(void)
 {
     xTaskCreate(key_task, "Check button task", 4096, NULL, 8, NULL);
 }
+ 

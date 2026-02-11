@@ -72,5 +72,5 @@ void ds18b20_measure_task(void *p)
 void ds18b20_init(void)
 {
     ds18b20_driver_init();
-    xTaskCreate(ds18b20_measure_task, "ds18b20_measure_task", 4096, NULL, 10, NULL);
+    xTaskCreate(ds18b20_measure_task, "ds18b20_measure_task", 4096, NULL, 5, NULL);
 }

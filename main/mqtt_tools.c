@@ -463,26 +463,27 @@ static void mqtt_init_task(void *pvParameters)
             // 尝试连接私有 MQTT
             printf_4g("AT+MQTT=\"%s\",\"%s\",\"%s\"\r\n", config_net_info.devicename, config_net_info.devicename,
                       config_net_info.devicepass);
-            vTaskDelay(pdMS_TO_TICKS(1000));
+            vTaskDelay(pdMS_TO_TICKS(500));
             send_4g("AT+MQTT?\r\n");
-            vTaskDelay(pdMS_TO_TICKS(1000));
+            vTaskDelay(pdMS_TO_TICKS(500));
         }
         else
         {
             // 申领设备
+            ESP_LOGI(TAG, "正在申领设备...");
             claim_attempts++;
             send_4g("{\"method\":\"init\"}\r\n");
-            ESP_LOGI(TAG, "Claim attempt %u", claim_attempts);
+            ESP_LOGI(TAG, "申领设备 尝试第 %u 次", claim_attempts);
 
             if (claim_attempts >= MQTT_MAX_CLAIM_ATTEMPTS)
             {
-                ESP_LOGE(TAG, "Claim failed after %d attempts, restarting", claim_attempts);
+                ESP_LOGE(TAG, "申领设备 %d 次, 正在重启...", claim_attempts);
                 restart();
             }
             vTaskDelay(pdMS_TO_TICKS(MQTT_CLAIM_INTERVAL_MS));
         }
 
-        vTaskDelay(pdMS_TO_TICKS(1000));
+        vTaskDelay(pdMS_TO_TICKS(3000));
     }
 }
 
@@ -491,12 +492,12 @@ static void mqtt_init_task(void *pvParameters)
 // 仅创建连接初始化任务（用于连接私有 MQTT）
 void mqtt_connect_private(void)
 {
-    xTaskCreate(mqtt_init_task, "mqtt_init", MQTT_TASK_STACK_SIZE, NULL, MQTT_TASK_PRIORITY, NULL);
+    xTaskCreate(mqtt_init_task, "mqtt_init", MQTT_TASK_STACK_SIZE, NULL, 10, NULL);
 }
 
 // 仅创建数据发送和断连检测任务（需确保传感器已初始化！）
 void mqtt_start_data_tasks(void)
 {
-    xTaskCreate(mqtt_send_task, "mqtt_send", MQTT_TASK_STACK_SIZE, NULL, MQTT_TASK_PRIORITY - 1, NULL);
-    xTaskCreate(mqtt_disconnect_task, "mqtt_disconn", MQTT_TASK_STACK_SIZE, NULL, MQTT_TASK_PRIORITY - 2, NULL);
+    xTaskCreate(mqtt_send_task, "mqtt_send", MQTT_TASK_STACK_SIZE, NULL, 10, NULL);
+    xTaskCreate(mqtt_disconnect_task, "mqtt_disconn", MQTT_TASK_STACK_SIZE, NULL, 10, NULL);
 }

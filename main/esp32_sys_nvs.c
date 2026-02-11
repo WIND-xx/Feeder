@@ -14,6 +14,8 @@
 /* Private includes ----------------------------------------------------------*/
 #include "esp32_sys_nvs.h"
 #include "common.h"
+#include "freertos/idf_additions.h"
+#include "freertos/projdefs.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -168,26 +170,11 @@ void restart(void)
  * @note 1. 清除网络配置、HX711校准值、最大投食时间等所有NVS数据
  *       2. 发送AT指令重置4G模块参数
  */
-void connect_pub_mqtt(void)
-{
-    char mqtt_cmd[64] = {0};
-    // 3. 重置4G模块（发送AT指令）
-    ESP_LOGI(TAG, "重置4G模块参数...");
-    at_4g_send_cmd_wait(AT_CMD_FACTORY_RESET, 3, 3, AT_FACT_SET);
-    at_4g_send_cmd_wait(AT_CMD_DTU_TASK, 1, 3, AT_DTU_TASK);
-
-    // 生成随机MQTT客户端ID（10-99之间的随机数）
-    snprintf(mqtt_cmd, sizeof(mqtt_cmd), "AT+MQTT=\"Feed-4G-%" PRIu32 "\",\"\",\"\"\r\n", (esp_random() % 90) + 10);
-    at_4g_send_cmd_wait(mqtt_cmd, 2, 3, AT_MQTT_INT);
-
-    // 设置MQTT服务器地址和端口
-    at_4g_send_cmd_wait(AT_CMD_MQTT_IP, 3, 3, AT_MQIP_INT);
-}
 void factory_reset(void)
 {
     // 1. 清空配置结构体
     clean_struct();
-
+    ESP_LOGE(TAG, "恢复出厂设置...");
     // 2. 擦除所有NVS分区（网络配置、HX711、投食时间）
     ESP_LOGI(TAG, "开始擦除所有NVS分区...");
     esp_err_t err = nvs_flash_erase();
@@ -196,9 +183,30 @@ void factory_reset(void)
         ESP_LOGE(TAG, "nvs_flash_erase失败: %s", esp_err_to_name(err));
         return; // 擦除失败，不继续后续操作
     }
-    connect_pub_mqtt();
     ESP_LOGI(TAG, "ESP32-NVS已清空，4G模块已重置，即将重启...");
     restart(); // 重置完成后重启设备
+}
+void connect_pub_mqtt(void)
+{
+    char mqtt_cmd[64] = {0};
+    // 3. 重置4G模块（发送AT指令）
+    ESP_LOGI(TAG, "重置4G模块参数...");
+    at_4g_send_raw(AT_CMD_FACTORY_RESET, strlen(AT_CMD_FACTORY_RESET));
+    vTaskDelay(pdMS_TO_TICKS(1000)); // 延迟1秒等待4G模块复位
+
+    // 设置MQTT服务器地址和端口
+    at_4g_send_raw(AT_CMD_MQTT_IP, strlen(AT_CMD_MQTT_IP));
+    vTaskDelay(pdMS_TO_TICKS(200));
+
+    // 生成随机MQTT客户端ID（10-99之间的随机数）
+    snprintf(mqtt_cmd, sizeof(mqtt_cmd), "AT+MQTT=\"Feed-4G-%" PRIu32 "\",\"\",\"\"\r\n", (esp_random() % 90) + 10);
+    at_4g_send_raw(mqtt_cmd, strlen(mqtt_cmd));
+    vTaskDelay(pdMS_TO_TICKS(200));
+    at_4g_send_raw(AT_CMD_DTU_TASK, strlen(AT_CMD_DTU_TASK));
+    vTaskDelay(pdMS_TO_TICKS(200));
+    sub_topic();
+    pub_topic();
+    at_4g_send_raw("AT+REST\r\n", strlen("AT+REST\r\n"));
 }
 
 /**

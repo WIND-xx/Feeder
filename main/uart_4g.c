@@ -76,10 +76,9 @@ void parse_uart_data(char *data, uint8_t length)
     if (strstr(data, "+MQTTCON:\"mqtt.jxwserver.work:1883\"") != NULL)
     {
         mqtt_connect_flag = 1;
-        ESP_LOGI(TAG, "4G模组已连接MQTT!");
+        ESP_LOGI(TAG, "4G模组已连接MQTT服务器!,进入MQTT透传!");
     }
 #endif
-
     if (strstr(data, "+MQTT=\"F") != NULL) // 必须以+MQTT="F开头
     {
         mqtt_para_flag++;
@@ -200,7 +199,7 @@ static void uart_event_task(void *pvParameters)
 
 // ------------------ 4G 初始化任务 ------------------
 
-static void init_4g_task(void *pvParameters)
+static void init_4g(void)
 {
     mqtt_rand_data = esp_random();
 
@@ -260,8 +259,6 @@ static void init_4g_task(void *pvParameters)
         ESP_LOGW(TAG, "4G模组推送主题错误!现在重新配置推送主题～");
         pub_topic();
     }
-
-    vTaskDelete(NULL);
 }
 
 // ------------------ UART 初始化 ------------------
@@ -291,5 +288,5 @@ void init_uart(void)
     at_4g_init();
 
     xTaskCreate(uart_event_task, "uart_event_task", 4096, NULL, 12, NULL);
-    xTaskCreate(init_4g_task, "4G init task", 4096, NULL, 12, NULL);
+    init_4g();
 }

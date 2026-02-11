@@ -56,7 +56,6 @@ void app_main(void)
                 key_init();
                 ina226_task_init();
                 init_uart();
-                vTaskDelay(pdMS_TO_TICKS(3000)); // 等待 4G 模块启动完成
                 // 根据是否已配网决定下一步
                 if (strlen(config_net_info.devicepass) >= 6)
                 {
@@ -74,12 +73,11 @@ void app_main(void)
             case STATE_4G_CONNECT_PUBLIC: {
                 ESP_LOGI(TAG, "=== STATE: CONNECT PUBLIC MQTT ===");
                 connect_pub_mqtt(); // 连接公共 MQTT 服务器
-                vTaskDelay(pdMS_TO_TICKS(1000));
-                printf_4g("AT+MQTT?\r\n");
                 // 等待连接成功（带超时）
                 uint32_t timeout = 0;
                 while (!mqtt_connect_flag && timeout < 30)
-                { // 最多等待 30 秒
+                { 
+                    // 最多等待 30 秒
                     vTaskDelay(pdMS_TO_TICKS(1000));
                     timeout++;
                 }
