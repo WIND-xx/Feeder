@@ -448,21 +448,38 @@ static void mqtt_disconnect_task(void *pvParameters)
 static void mqtt_init_task(void *pvParameters)
 {
     uint16_t claim_attempts = 0;
+    TickType_t last_mqtt_check = 0;
+    const TickType_t mqtt_check_interval = pdMS_TO_TICKS(3000);
+    
     for (;;)
     {
+        // 检查是否已连接私有MQTT
         if (mqtt_private_flag)
         {
-            gpio_set_level(NETING_LED, 0); // 常亮
+            ESP_LOGI(TAG, "MQTT私有服务器连接成功");
+            gpio_set_level(NETING_LED, 0); // 常亮表示连接成功
             sys_current_state = STATE_NORMAL_OPERATION;
             xSemaphoreGive(g_state_switch_sem);
             vTaskDelete(NULL);
         }
 
+        // 检查是否需要重试间隔
+        if (xTaskGetTickCount() - last_mqtt_check < mqtt_check_interval)
+        {
+            vTaskDelay(pdMS_TO_TICKS(1000));
+            continue;
+        }
+        last_mqtt_check = xTaskGetTickCount();
+
+        // 判断是否具备连接条件
         if (strlen(config_net_info.devicepass) >= 6)
         {
             // 尝试连接私有 MQTT
-            printf_4g("AT+MQTT=\"%s\",\"%s\",\"%s\"\r\n", config_net_info.devicename, config_net_info.devicename,
-                      config_net_info.devicepass);
+            ESP_LOGI(TAG, "尝试连接私有MQTT服务器...");
+            printf_4g("AT+MQTT=\"%s\",\"%s\",\"%s\"\r\n", 
+                     config_net_info.devicename, 
+                     config_net_info.devicename,
+                     config_net_info.devicepass);
             vTaskDelay(pdMS_TO_TICKS(500));
             send_4g("AT+MQTT?\r\n");
             vTaskDelay(pdMS_TO_TICKS(500));
@@ -470,20 +487,26 @@ static void mqtt_init_task(void *pvParameters)
         else
         {
             // 申领设备
-            ESP_LOGI(TAG, "正在申领设备...");
+            if (claim_attempts == 0)
+            {
+                ESP_LOGI(TAG, "设备未配置，开始申领流程...");
+            }
+            
             claim_attempts++;
+            ESP_LOGI(TAG, "发送设备申领请求 (第 %u/%u 次)", 
+                    claim_attempts, MQTT_MAX_CLAIM_ATTEMPTS);
+            
             send_4g("{\"method\":\"init\"}\r\n");
-            ESP_LOGI(TAG, "申领设备 尝试第 %u 次", claim_attempts);
-
+            
+            // 检查是否超过最大尝试次数
             if (claim_attempts >= MQTT_MAX_CLAIM_ATTEMPTS)
             {
-                ESP_LOGE(TAG, "申领设备 %d 次, 正在重启...", claim_attempts);
+                ESP_LOGE(TAG, "设备申领失败 %d 次，系统重启中...", claim_attempts);
                 restart();
             }
+            
             vTaskDelay(pdMS_TO_TICKS(MQTT_CLAIM_INTERVAL_MS));
         }
-
-        vTaskDelay(pdMS_TO_TICKS(3000));
     }
 }
 

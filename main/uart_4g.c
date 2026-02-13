@@ -81,22 +81,8 @@ void parse_uart_data(char *data, uint8_t length)
 #endif
     if (strstr(data, "+MQTT=\"F") != NULL) // 必须以+MQTT="F开头
     {
-        mqtt_para_flag++;
-        if (strstr(data, (char *)compare_private_temp) != NULL && (strlen((char *)compare_private_temp) >= 5) &&
-            (mqtt_connect_flag == 1))
-        {
-            mqtt_private_flag = 1;
-            ESP_LOGI(TAG, "4G模组连接的为私有MQTT!!!");
-        }
-        else if (strstr(data, mqtt_para_init) != NULL)
-        {
-            at_4g_set_result(AT_MQTT_INT); // 通知 AT 模块
-            mqtt_para_flag++;
-        }
-        else
-        {
-            mqtt_para_flag++;
-        }
+        mqtt_private_flag = 1;
+        ESP_LOGI(TAG, "4G模组连接的为私有MQTT!!!");
     }
 
     if (strstr(data, "+MQPUB=\"1\",\"1\",\"4\",\"jxw/v1/d0/FD_") != NULL)
@@ -219,28 +205,28 @@ static void init_4g(void)
         ESP_LOGW(TAG, "mqtt_para_init truncated");
     }
 
-    ESP_LOGI(TAG, "-------重启4G模块!!!-------");
-    printf_4g("AT+REST\r\n");
-    vTaskDelay(INIT_4G_DELAY_MS / portTICK_PERIOD_MS);
+    // ESP_LOGI(TAG, "-------重启4G模块!!!-------");
+    // printf_4g("AT+REST\r\n");
+    // vTaskDelay(INIT_4G_DELAY_MS / portTICK_PERIOD_MS);
 
-    // 查询当前 MQTT 配置
-    printf_4g("AT+MQTT?\r\n");
-    vTaskDelay(1000 / portTICK_PERIOD_MS);
+    // // 查询当前 MQTT 配置
+    // printf_4g("AT+MQTT?\r\n");
+    // vTaskDelay(1000 / portTICK_PERIOD_MS);
 
-    // 如果检测到使用默认参数（未配网），尝试配置私有 MQTT
-    if (mqtt_para_flag == 2)
-    {
-        if (strlen(config_net_info.devicepass) >= 6)
-        {
-            printf_4g("AT+MQTT=\"%s\",\"%s\",\"%s\"\r\n", config_net_info.devicename, config_net_info.devicename,
-                      config_net_info.devicepass);
-            vTaskDelay(1000 / portTICK_PERIOD_MS);
-        }
-        else
-        {
-            ESP_LOGE(TAG, "设备未找到MQTT连接密钥,请重新配网!!!");
-        }
-    }
+    // // 如果检测到使用默认参数（未配网），尝试配置私有 MQTT
+    // if (mqtt_para_flag == 2)
+    // {
+    //     if (strlen(config_net_info.devicepass) >= 6)
+    //     {
+    //         printf_4g("AT+MQTT=\"%s\",\"%s\",\"%s\"\r\n", config_net_info.devicename, config_net_info.devicename,
+    //                   config_net_info.devicepass);
+    //         vTaskDelay(1000 / portTICK_PERIOD_MS);
+    //     }
+    //     else
+    //     {
+    //         ESP_LOGE(TAG, "设备未找到MQTT连接密钥,请重新配网!!!");
+    //     }
+    // }
 
     // 查询订阅/推送配置
     printf_4g("AT+MQSUB?\r\n");
